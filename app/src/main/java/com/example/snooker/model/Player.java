@@ -75,18 +75,18 @@ public class Player {
         aimingLinePaint.setStyle(Paint.Style.STROKE);
 
         // Create cue tip body definition
-        BodyDef pocketDef = new BodyDef();
-        pocketDef.type = BodyType.DYNAMIC;
+        BodyDef cueTipDef = new BodyDef();
+        cueTipDef.type = BodyType.DYNAMIC;
 
-        CircleShape pocketShape = new CircleShape();
-        pocketShape.m_radius = CUE_TIP_RADIUS;
+        CircleShape cueTipShape = new CircleShape();
+        cueTipShape.m_radius = CUE_TIP_RADIUS;
 
-        FixtureDef pocketFixture = new FixtureDef();
-        pocketFixture.shape = pocketShape;
-        pocketFixture.isSensor = true;  // CRITICAL: This makes it a sensor!
+        FixtureDef cueTipFixture = new FixtureDef();
+        cueTipFixture.shape = cueTipShape;
+        cueTipFixture.isSensor = true;  // CRITICAL: This makes it a sensor!
 
-        cueTip = world.createBody(pocketDef);
-        cueTip.createFixture(pocketFixture);
+        cueTip = world.createBody(cueTipDef);
+        cueTip.createFixture(cueTipFixture);
     }
 
     public void toBreak() {
@@ -164,6 +164,13 @@ public class Player {
         if (breakScore > highestBreak) highestBreak = breakScore;
         breakScore = 0;
         reminder = "Foul";
+        currentState = PlayerState.AIMING;
+    }
+
+    public void onFoulAndMiss() {
+        if (breakScore > highestBreak) highestBreak = breakScore;
+        breakScore = 0;
+        reminder = "Foul and miss";
         currentState = PlayerState.AIMING;
     }
 

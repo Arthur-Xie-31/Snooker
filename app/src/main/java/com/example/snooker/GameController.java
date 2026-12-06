@@ -8,8 +8,13 @@ import com.example.snooker.model.RedBall;
 import com.example.snooker.model.Table;
 import com.example.snooker.util.ShotResult;
 
+import org.jbox2d.callbacks.ContactImpulse;
+import org.jbox2d.callbacks.ContactListener;
+import org.jbox2d.collision.Manifold;
 import org.jbox2d.common.Vec2;
+import org.jbox2d.dynamics.Fixture;
 import org.jbox2d.dynamics.World;
+import org.jbox2d.dynamics.contacts.Contact;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -36,7 +41,8 @@ public class GameController {
     // Whether current round to pot red ball or color ball
     private boolean isTargetRed = true;
     private boolean isCleanColor = false;
-    private Player currentPlayer;
+    private final Player currentPlayer;
+    private Ball firstHitBall = null;
 
     GameController(GameView gameView) {
         this.gameView = gameView;
@@ -75,6 +81,36 @@ public class GameController {
 
         // 4. Set GameModel for GameView to draw
         gameView.setGameModel(table, allRemainingBalls, currentPlayer);
+
+        // 5. Capture the first ball collision for every shot to determine if it is a foul
+        world.setContactListener(new ContactListener() {
+            @Override
+            public void beginContact(Contact contact) {
+                if (firstHitBall != null) return;
+                Ball ballA = GetBall(contact.getFixtureA());
+                Ball ballB = GetBall(contact.getFixtureB());
+                if (ballA instanceof CueBall && ballB != null) {
+                    firstHitBall = ballB;
+                } else if (ballB instanceof CueBall && ballA != null) {
+                    firstHitBall = ballA;
+                }
+            }
+
+            @Override
+            public void endContact(Contact contact) {
+
+            }
+
+            @Override
+            public void preSolve(Contact contact, Manifold oldManifold) {
+
+            }
+
+            @Override
+            public void postSolve(Contact contact, ContactImpulse impulse) {
+
+            }
+        });
     }
 
     public void updatePhysics(float deltaTime) {
@@ -155,30 +191,29 @@ public class GameController {
 
         // 2.2 Check if all balls have stopped moving, if so, check foul or not
         if ((currentPlayer.getCurrentState() == Player.PlayerState.MOVING) && isAllBallStopped()) {
-            // TODO: Support foul and miss
-            // TODO: Consider if the first hit ball is not the target
+            // TODO: Support retake when foul and miss
             ShotResult shotResult = CheckFoulAndCollectScore();
-            switch (shotResult.GetShotState()) {
-                case VALID_POT:
+            if (shotResult.IsFoul()) {
+                if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
+                    currentPlayer.onCueBallFoul();
+                } else if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
+                    currentPlayer.onFoulAndMiss();
+                } else {
+                    currentPlayer.onFoul();
+                }
+                isTargetRed = true;
+            } else {
+                if (shotResult.GetShotScore() > 0) {
                     currentPlayer.AddBreak(shotResult.GetShotScore());
                     isTargetRed = !isTargetRed;
-                    break;
-                case NO_BALL_IN:
+                } else {
                     currentPlayer.onNoBallPotted();
                     isTargetRed = true;
-                    break;
-                case CUE_BALL_FOUL:
-                    currentPlayer.onCueBallFoul();
-                    isTargetRed = true;
-                    break;
-                case FOUL:
-                    currentPlayer.onFoul();
-                    isTargetRed = true;
-                    break;
-                default:
-                    // Should not hit there...
+                }
             }
 
+            // reset the first hit ball to null
+            firstHitBall = null;
             // Check if won the frame
             if (redBalls.isEmpty() && colorBalls.isEmpty()) {
                 currentPlayer.onWin();
@@ -202,27 +237,30 @@ public class GameController {
     private ShotResult CheckFoulAndCollectScore() {
         Set<RedBall> targetBalls = isTargetRed ? redBalls
                 : isCleanColor ? Set.of(colorBalls.first()) : colorBalls;
-        boolean isFoul = false;
-        boolean isCueBallFoul = false;
+        ShotResult shotResult = new ShotResult();
+
+        // 0. Check foul and miss
+        if (firstHitBall == null || !targetBalls.contains(firstHitBall)) {
+            shotResult.AddState(ShotResult.ShotState.FOUL_AND_MISS);
+        }
+
         int score = 0;
         Set<RedBall> pottedBallsInThisShot = new HashSet<>();
-
         // 1. Check foul and collect score first
         for (Ball ball : allRemainingBalls) {
             if (ball.IsPotted()) {
                 // 1.1 Cue ball fall, foul and replace cue ball to D area;
                 if (ball instanceof CueBall) {
-                    isFoul = true;
-                    isCueBallFoul = true;
+                    shotResult.AddState(ShotResult.ShotState.CUE_BALL_FOUL);
                     cueBall.ResetToDefaultPlace();
                 } else if (ball instanceof RedBall) {
                     RedBall pottedBall = (RedBall) ball;
                     if (!targetBalls.contains(pottedBall)) {
                         // 1.2 color ball fall when target red ball, or red ball fall when target color ball
-                        isFoul = true;
+                        shotResult.AddState(ShotResult.ShotState.FOUL);
                     } else {
                         // 1.3 Valid goal
-                        score += pottedBall.GetScore();
+                        shotResult.AddScore(pottedBall.GetScore());
                     }
                     pottedBallsInThisShot.add(pottedBall);
                 }
@@ -233,7 +271,7 @@ public class GameController {
         for (RedBall pottedBall : pottedBallsInThisShot) {
             if (pottedBall instanceof ColorBall) {
                 ColorBall pottedColorBall = (ColorBall) pottedBall;
-                if (isFoul || !isCleanColor) {
+                if (shotResult.IsFoul() || !isCleanColor) {
                     // TODO: Consider if the default position has been placed
                     pottedColorBall.Replace(allRemainingBalls);
                 } else {
@@ -248,12 +286,11 @@ public class GameController {
         allRemainingBalls.removeAll(pottedBalls);
 
         // 3. Decide whether it's a foul or valid shot
-        if (isCueBallFoul) {
-            return new ShotResult(ShotResult.ShotState.CUE_BALL_FOUL);
-        } else if (isFoul){
-            return new ShotResult(ShotResult.ShotState.FOUL);
-        } else {
-            return new ShotResult(score);
-        }
+        return shotResult;
+    }
+
+    private static Ball GetBall(Fixture fixture) {
+        Object userData = fixture.getBody().getUserData();
+        return userData instanceof Ball ? (Ball) userData : null;
     }
 }

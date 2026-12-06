@@ -67,6 +67,8 @@ public abstract class Ball extends Drawable {
         paint.setStyle(Paint.Style.FILL);
 
         defaultPosition = new Vec2(positionX, positionY);
+        // Link the physics body back to the ball so contacts can be resolved to balls
+        body.setUserData(this);
     }
 
     @Override

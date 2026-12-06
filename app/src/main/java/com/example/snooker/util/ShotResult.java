@@ -5,8 +5,6 @@ package com.example.snooker.util;
  */
 public class ShotResult {
     public enum ShotState {
-        NO_BALL_IN,
-        VALID_POT,
         FOUL,
         FOUL_AND_MISS,
         CUE_BALL_FOUL,
@@ -14,28 +12,34 @@ public class ShotResult {
         FREE_BALL
     }
 
-    private ShotState state;
+    private int states = 0;
     private int shotScore = 0;
 
     public ShotResult(int score) {
         shotScore = score;
-        if (score > 0) {
-            state = ShotState.VALID_POT;
-        } else {
-            state = ShotState.NO_BALL_IN;
-        }
     }
 
-    public ShotResult(ShotState state) {
-        shotScore = 0;
-        this.state = state;
+    public ShotResult() {}
+
+    public void AddState(ShotState state) {
+        states |= 1 << state.ordinal();
+    }
+
+    public boolean HasState(ShotState state) {
+        return (states & (1 << state.ordinal())) != 0;
+    }
+
+    public boolean IsFoul() {
+        return HasState(ShotState.FOUL)
+                || HasState(ShotState.FOUL_AND_MISS)
+                || HasState(ShotState.CUE_BALL_FOUL);
+    }
+
+    public void AddScore(int score) {
+        shotScore += score;
     }
 
     public int GetShotScore() {
         return shotScore;
-    }
-
-    public ShotState GetShotState() {
-        return state;
     }
 }
