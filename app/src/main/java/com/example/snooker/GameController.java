@@ -22,22 +22,22 @@ import java.util.Set;
 import java.util.TreeSet;
 
 public class GameController {
-    private GameView gameView;
+    private final GameView gameView;
 
     // JBox2D World
     private final World world;
     // The table and cushions
-    private Table table;
+    private final Table table;
     // The cue ball
-    private CueBall cueBall;
+    private final CueBall cueBall;
     // All the balls on table
-    private Set<Ball> allRemainingBalls = new HashSet<>();
+    private final Set<Ball> allRemainingBalls = new HashSet<>();
     // Still store potted balls so we can replace them on table when restarting a new game
-    private Set<Ball> pottedBalls = new HashSet<>();
+    private final Set<Ball> pottedBalls = new HashSet<>();
     // Red balls are not required to be ordered
-    private Set<RedBall> redBalls = new HashSet<>();
+    private final Set<RedBall> redBalls = new HashSet<>();
     // Color balls are always ordered by their points
-    private TreeSet<RedBall> colorBalls = new TreeSet<>(Comparator.comparingInt(RedBall::GetScore));
+    private final TreeSet<RedBall> colorBalls = new TreeSet<>(Comparator.comparingInt(RedBall::GetScore));
     // Whether current round to pot red ball or color ball
     private boolean isTargetRed = true;
     private boolean isCleanColor = false;
@@ -65,12 +65,9 @@ public class GameController {
         }
         allRemainingBalls.addAll(redBalls);
         // 2.2 Create color balls
-        colorBalls.add(new ColorBall(world, Table.WIDTH / 3, Table.LENGTH / 5, 2));  // Yellow ball
-        colorBalls.add(new ColorBall(world, Table.WIDTH / 3 * 2, Table.LENGTH / 5, 3));  // Green ball
-        colorBalls.add(new ColorBall(world, Table.WIDTH / 2, Table.LENGTH / 5, 4));  // Brown ball
-        colorBalls.add(new ColorBall(world, Table.WIDTH / 2, Table.LENGTH / 2, 5));  // Blue ball
-        colorBalls.add(new ColorBall(world, Table.WIDTH / 2, Table.LENGTH / 4 * 3, 6));  // Pink ball
-        colorBalls.add(new ColorBall(world, Table.WIDTH / 2, Table.LENGTH / 11 * 10, 7));  // Black ball
+        for (int i = 2; i <= 7; i++) {
+            colorBalls.add(new ColorBall(world, i));
+        }
         allRemainingBalls.addAll(colorBalls);
         // 2.3 Create the cue ball
         cueBall = new CueBall(world, Table.WIDTH / 12 * 5, Table.LENGTH / 5);  // Cue ball
@@ -244,7 +241,6 @@ public class GameController {
             shotResult.AddState(ShotResult.ShotState.FOUL_AND_MISS);
         }
 
-        int score = 0;
         Set<RedBall> pottedBallsInThisShot = new HashSet<>();
         // 1. Check foul and collect score first
         for (Ball ball : allRemainingBalls) {
@@ -267,6 +263,7 @@ public class GameController {
             }
         }
 
+        allRemainingBalls.removeAll(pottedBallsInThisShot);
         // 2. replace potted balls as needed
         for (RedBall pottedBall : pottedBallsInThisShot) {
             if (pottedBall instanceof ColorBall) {
@@ -274,6 +271,7 @@ public class GameController {
                 if (shotResult.IsFoul() || !isCleanColor) {
                     // TODO: Consider if the default position has been placed
                     pottedColorBall.Replace(allRemainingBalls);
+                    allRemainingBalls.add(pottedColorBall);
                 } else {
                     pottedBalls.add(pottedColorBall);
                     colorBalls.remove(pottedColorBall);
@@ -283,7 +281,6 @@ public class GameController {
                 redBalls.remove(pottedBall);
             }
         }
-        allRemainingBalls.removeAll(pottedBalls);
 
         // 3. Decide whether it's a foul or valid shot
         return shotResult;

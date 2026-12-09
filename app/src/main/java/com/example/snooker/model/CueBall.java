@@ -41,7 +41,9 @@ public class CueBall extends Ball{
         for (Ball ball : allBalls) {
             if (ball instanceof CueBall) continue;
             if (ball.IsPotted()) continue;
-            ball.CheckCoincide(placePosition);
+            if (ball.CheckCoincide(placePosition)) {
+                placePosition.y = body.getPosition().y - (Ball.RADIUS * 2);
+            }
         }
 
         SetPosition(placePosition);

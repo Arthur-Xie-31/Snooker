@@ -135,6 +135,9 @@ public abstract class Ball extends Drawable {
         isPotted = false;
     }
 
+    /**
+      Check if a ball with given start point and given moving direction will hit THIS ball.
+     */
     public boolean WillHit(Vec2 startPoint, Vec2 direction, Vec2 hitPoint) {
         // 1. Calculate the line vertical to the direction line and through start point
         // if the ball is located at opposite of this line, it will never hit.
@@ -170,12 +173,10 @@ public abstract class Ball extends Drawable {
         }
     }
 
-    public void CheckCoincide(Vec2 placePosition) {
+    public final boolean CheckCoincide(final Vec2 placePosition) {
         float dx = placePosition.x - body.getPosition().x;
         float dy = placePosition.y - body.getPosition().y;
-        if (Math.sqrt(dx * dx + dy * dy) < (Ball.RADIUS * 2)) {
-            placePosition.y = body.getPosition().y - (Ball.RADIUS * 2);
-        }
+        return (Math.sqrt(dx * dx + dy * dy) < (Ball.RADIUS * 2));
     }
 
     public void ResetToDefaultPlace() {
