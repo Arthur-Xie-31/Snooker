@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.MotionEvent;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.jbox2d.common.Vec2;
@@ -26,6 +27,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         gameView = findViewById(R.id.gameView);
         gameController = new GameController(gameView);
+        // Ask the player whether to retake a foul-and-miss shot
+        gameController.SetFoulAndMissListener(this::showRetakeDialog);
         // set controller to touch event
         gameView.setOnTouchListener((v, event) -> {
             // Convert screen coordinates to world coordinates
@@ -70,5 +73,16 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         isGameRunning = false;
         gameLoopHandler.removeCallbacksAndMessages(null);
+    }
+
+    private void showRetakeDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Foul and miss")
+                .setMessage("Retake the shot from its original position, or continue from here?")
+                .setCancelable(false)
+                .setPositiveButton("Retake", (dialog, which) -> gameController.RetakeShot())
+                .setNegativeButton("Continue", (dialog, which) -> gameController.ContinueShot())
+                .show();
     }
 }

@@ -38,12 +38,13 @@ public class Player {
     private String reminder;
 
     public enum PlayerState {
-        PLACING_CUE_BALL,
-        AIMING,     // Player determine cue direction
-        FEATHERING,     // Player determine cue power
-        CUEING,
-        MOVING,    // Ball is moving, player do nothing
-        WON    // Frame over, player touch anywhere to start new frame
+        PLACING_CUE_BALL,    // Player place the cue ball in D-area
+        AIMING,              // Player determine cue direction
+        FEATHERING,          // Player determine cue power
+        CUEING,              // Player cueing, UI do nothing
+        MOVING,              // Ball is moving, player do nothing
+        DECIDING,            // Player making decisions on pop-up window
+        WON                  // Frame over, player touch anywhere to start new frame
     }
     private PlayerState currentState = PlayerState.PLACING_CUE_BALL;
 
@@ -161,22 +162,19 @@ public class Player {
     }
 
     public void onFoul() {
-        if (breakScore > highestBreak) highestBreak = breakScore;
-        breakScore = 0;
+        updateHighestBreak();
         reminder = "Foul";
         currentState = PlayerState.AIMING;
     }
 
     public void onFoulAndMiss() {
-        if (breakScore > highestBreak) highestBreak = breakScore;
-        breakScore = 0;
+        updateHighestBreak();
         reminder = "Foul and miss";
-        currentState = PlayerState.AIMING;
+        currentState = PlayerState.DECIDING;
     }
 
     public void onCueBallFoul() {
-        if (breakScore > highestBreak) highestBreak = breakScore;
-        breakScore = 0;
+        updateHighestBreak();
         reminder = "Foul, continue to pot from the D-area.";
         currentState = PlayerState.PLACING_CUE_BALL;
     }
@@ -189,19 +187,22 @@ public class Player {
     }
 
     public void onNoBallPotted() {
-        if (breakScore > highestBreak) highestBreak = breakScore;
-        breakScore = 0;
+        updateHighestBreak();
         reminder = name + ", " + breakScore + ".";
         currentState = PlayerState.AIMING;
     }
 
     public void onWin() {
-        if (breakScore > highestBreak) highestBreak = breakScore;
-        breakScore = 0;
+        updateHighestBreak();
         score = 0;
         frame++;
         reminder = name + " won the frame. The highest break so far is " + highestBreak + ".";
         currentState = PlayerState.WON;
+    }
+
+    private void updateHighestBreak() {
+        if (breakScore > highestBreak) highestBreak = breakScore;
+        breakScore = 0;
     }
 
     public PlayerState getCurrentState() {
@@ -223,6 +224,9 @@ public class Player {
                 currentState = PlayerState.MOVING;
                 break;
             case MOVING:
+                currentState = PlayerState.AIMING;
+                break;
+            case DECIDING:
                 currentState = PlayerState.AIMING;
                 break;
             case WON:

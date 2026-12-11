@@ -22,6 +22,11 @@ import java.util.Set;
 import java.util.TreeSet;
 
 public class GameController {
+    // Callback used to ask the player whether to retake a foul-and-miss shot.
+    public interface FoulAndMissListener {
+        void onRetakeDecisionRequired();
+    }
+
     private final GameView gameView;
 
     // JBox2D World
@@ -43,6 +48,7 @@ public class GameController {
     private boolean isCleanColor = false;
     private final Player currentPlayer;
     private Ball firstHitBall = null;
+    private FoulAndMissListener foulAndMissListener;
 
     GameController(GameView gameView) {
         this.gameView = gameView;
@@ -110,6 +116,10 @@ public class GameController {
         });
     }
 
+    public void SetFoulAndMissListener(FoulAndMissListener listener) {
+        this.foulAndMissListener = listener;
+    }
+
     public void updatePhysics(float deltaTime) {
         playOneStep(deltaTime);
         gameView.invalidate();
@@ -175,6 +185,10 @@ public class GameController {
     }
 
     private void playOneStep(float deltaTime) {
+        // Do not play physical engine if we are waiting on player's decision on UI
+        if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING)
+            return;
+
         // 1. Update the physics simulation
         world.step(deltaTime, 10, 10);
 
@@ -190,11 +204,18 @@ public class GameController {
         if ((currentPlayer.getCurrentState() == Player.PlayerState.MOVING) && isAllBallStopped()) {
             // TODO: Support retake when foul and miss
             ShotResult shotResult = CheckFoulAndCollectScore();
+            // reset the first hit ball to null
+            firstHitBall = null;
             if (shotResult.IsFoul()) {
                 if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
                     currentPlayer.onCueBallFoul();
                 } else if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
                     currentPlayer.onFoulAndMiss();
+                    if (foulAndMissListener != null) {
+                        foulAndMissListener.onRetakeDecisionRequired();
+                    }
+                    // return early to avoid modify isTargetRed flag
+                    return;
                 } else {
                     currentPlayer.onFoul();
                 }
@@ -209,8 +230,8 @@ public class GameController {
                 }
             }
 
-            // reset the first hit ball to null
-            firstHitBall = null;
+            // update the snapshot for future potential retake
+            updateSnapshot();
             // Check if won the frame
             if (redBalls.isEmpty() && colorBalls.isEmpty()) {
                 currentPlayer.onWin();
@@ -269,7 +290,6 @@ public class GameController {
             if (pottedBall instanceof ColorBall) {
                 ColorBall pottedColorBall = (ColorBall) pottedBall;
                 if (shotResult.IsFoul() || !isCleanColor) {
-                    // TODO: Consider if the default position has been placed
                     pottedColorBall.Replace(allRemainingBalls);
                     allRemainingBalls.add(pottedColorBall);
                 } else {
@@ -289,5 +309,40 @@ public class GameController {
     private static Ball GetBall(Fixture fixture) {
         Object userData = fixture.getBody().getUserData();
         return userData instanceof Ball ? (Ball) userData : null;
+    }
+
+    // User selected to retake the shot from UI
+    public void RetakeShot() {
+        if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
+            for (Ball ball : allRemainingBalls) {
+                ball.PutBack();
+            }
+            for (Ball ball : pottedBalls) {
+                ball.PutBack();
+            }
+            currentPlayer.onActionFinish();
+        }
+    }
+    // User selected to continue the shot from UI
+    public void ContinueShot() {
+        if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
+            updateSnapshot();
+            if (redBalls.isEmpty()) {
+                isTargetRed = false;
+                isCleanColor = true;
+            } else {
+                isTargetRed = true;
+            }
+            currentPlayer.onActionFinish();
+        }
+    }
+
+    private void updateSnapshot() {
+        for (Ball ball : allRemainingBalls) {
+            ball.UpdateSnapshot();
+        }
+        for (Ball ball : pottedBalls) {
+            ball.UpdateSnapshot();
+        }
     }
 }

@@ -37,6 +37,8 @@ public abstract class Ball extends Drawable {
     protected boolean isPotted = false;
 
     protected final Vec2 defaultPosition;
+    // take a snapshot of the previous position for potential retake
+    protected Vec2 previousPosition;
 
     public Ball(World world, float positionX, float positionY) {
         BodyDef bodyDef = new BodyDef();
@@ -67,6 +69,7 @@ public abstract class Ball extends Drawable {
         paint.setStyle(Paint.Style.FILL);
 
         defaultPosition = new Vec2(positionX, positionY);
+        previousPosition = defaultPosition;
         // Link the physics body back to the ball so contacts can be resolved to balls
         body.setUserData(this);
     }
@@ -124,7 +127,7 @@ public abstract class Ball extends Drawable {
         }
     }
 
-    public Vec2 GetPosition() {
+    public final Vec2 GetPosition() {
         return body.getPosition();
     }
 
@@ -180,10 +183,20 @@ public abstract class Ball extends Drawable {
     }
 
     public void ResetToDefaultPlace() {
-        // TODO: Consider if the default position has been placed
         body.setTransform(defaultPosition, 0);
         body.setLinearVelocity(new Vec2(0, 0));
         body.setAngularVelocity(0);
         isPotted = false;
+    }
+
+    public void PutBack() {
+        // Put it back only if the ball wasn't in pocket after the last shot
+        if (previousPosition.x != -100) {
+            SetPosition(previousPosition);
+        }
+    }
+
+    public void UpdateSnapshot() {
+        previousPosition = new Vec2(GetPosition());
     }
 }
