@@ -192,6 +192,10 @@ public class Player {
         currentState = PlayerState.AIMING;
     }
 
+    public void onTouchingBall() {
+        reminder += " Touching ball.";
+    }
+
     public void onWin() {
         updateHighestBreak();
         score = 0;

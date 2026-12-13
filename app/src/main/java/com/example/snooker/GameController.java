@@ -49,6 +49,7 @@ public class GameController {
     private final Player currentPlayer;
     private Ball firstHitBall = null;
     private FoulAndMissListener foulAndMissListener;
+    private final Set<RedBall> touchingBalls = new HashSet<>();
 
     GameController(GameView gameView) {
         this.gameView = gameView;
@@ -202,7 +203,6 @@ public class GameController {
 
         // 2.2 Check if all balls have stopped moving, if so, check foul or not
         if ((currentPlayer.getCurrentState() == Player.PlayerState.MOVING) && isAllBallStopped()) {
-            // TODO: Support retake when foul and miss
             ShotResult shotResult = CheckFoulAndCollectScore();
             // reset the first hit ball to null
             firstHitBall = null;
@@ -228,6 +228,11 @@ public class GameController {
                     currentPlayer.onNoBallPotted();
                     isTargetRed = true;
                 }
+            }
+
+            // 3. claim touching ball
+            if (shotResult.HasState(ShotResult.ShotState.TOUCHING_BALL)) {
+                currentPlayer.onTouchingBall();
             }
 
             // update the snapshot for future potential retake
@@ -257,13 +262,27 @@ public class GameController {
                 : isCleanColor ? Set.of(colorBalls.first()) : colorBalls;
         ShotResult shotResult = new ShotResult();
 
-        // 0. Check foul and miss
-        if (firstHitBall == null || !targetBalls.contains(firstHitBall)) {
-            shotResult.AddState(ShotResult.ShotState.FOUL_AND_MISS);
+        // 0. Check touching ball foul
+        if ((firstHitBall != null) && (touchingBalls.contains(firstHitBall))) {
+            shotResult.AddState(ShotResult.ShotState.FOUL);
         }
 
+        // 1. Check foul and miss
+        // 1.1 Touching ball should be regarded as the first hit ball
+        for (RedBall ball : touchingBalls) {
+            if (targetBalls.contains(ball)) {
+                firstHitBall = ball;
+                break;
+            }
+        }
+        if ((firstHitBall == null) || (!targetBalls.contains(firstHitBall))) {
+            shotResult.AddState(ShotResult.ShotState.FOUL_AND_MISS);
+        }
+        // 1.3 Do not forget to clear touchingBalls set
+        touchingBalls.clear();
+
+        // 2. Check all the potted balls and collect score first
         Set<RedBall> pottedBallsInThisShot = new HashSet<>();
-        // 1. Check foul and collect score first
         for (Ball ball : allRemainingBalls) {
             if (ball.IsPotted()) {
                 // 1.1 Cue ball fall, foul and replace cue ball to D area;
@@ -284,8 +303,8 @@ public class GameController {
             }
         }
 
+        // 3. replace potted balls as needed
         allRemainingBalls.removeAll(pottedBallsInThisShot);
-        // 2. replace potted balls as needed
         for (RedBall pottedBall : pottedBallsInThisShot) {
             if (pottedBall instanceof ColorBall) {
                 ColorBall pottedColorBall = (ColorBall) pottedBall;
@@ -302,7 +321,16 @@ public class GameController {
             }
         }
 
-        // 3. Decide whether it's a foul or valid shot
+        // 4. Check touching ball
+        for (Ball ball : allRemainingBalls) {
+            if (ball instanceof CueBall)
+                continue;
+            if (ball.CheckTouching(cueBall)) {
+                touchingBalls.add((RedBall) ball);
+                shotResult.AddState(ShotResult.ShotState.TOUCHING_BALL);
+            }
+        }
+
         return shotResult;
     }
 

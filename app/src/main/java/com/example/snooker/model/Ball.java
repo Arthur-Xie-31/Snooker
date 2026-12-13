@@ -182,6 +182,17 @@ public abstract class Ball extends Drawable {
         return (Math.sqrt(dx * dx + dy * dy) < (Ball.RADIUS * 2));
     }
 
+    public final boolean CheckTouching(Ball ball) {
+        if (this == ball) return false;
+        float dx = ball.GetPosition().x - body.getPosition().x;
+        float dy = ball.GetPosition().y - body.getPosition().y;
+        if (Math.sqrt(dx * dx + dy * dy) < (Ball.RADIUS * 2 + 0.1f * WORLD_SCALE)) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
     public void ResetToDefaultPlace() {
         body.setTransform(defaultPosition, 0);
         body.setLinearVelocity(new Vec2(0, 0));

@@ -79,10 +79,17 @@ public class MainActivity extends AppCompatActivity {
         if (isFinishing() || isDestroyed()) return;
         new AlertDialog.Builder(this)
                 .setTitle("Foul and miss")
-                .setMessage("Retake the shot from its original position, or continue from here?")
                 .setCancelable(false)
-                .setPositiveButton("Retake", (dialog, which) -> gameController.RetakeShot())
-                .setNegativeButton("Continue", (dialog, which) -> gameController.ContinueShot())
+                .setItems(new CharSequence[]{
+                        "Retake shot from original position",
+                        "Continue from current position"
+                }, (dialog, which) -> {
+                    if (which == 0) {
+                        gameController.RetakeShot();
+                    } else {
+                        gameController.ContinueShot();
+                    }
+                })
                 .show();
     }
 }
