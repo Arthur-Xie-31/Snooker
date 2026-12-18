@@ -204,6 +204,7 @@ public abstract class Ball extends Drawable {
         // Put it back only if the ball wasn't in pocket after the last shot
         if (previousPosition.x != -100) {
             SetPosition(previousPosition);
+            isPotted = false;
         }
     }
 

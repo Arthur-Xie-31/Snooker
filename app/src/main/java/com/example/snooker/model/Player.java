@@ -163,13 +163,13 @@ public class Player {
 
     public void onFoul() {
         updateHighestBreak();
-        reminder = "Foul";
+        reminder = "Foul.";
         currentState = PlayerState.AIMING;
     }
 
     public void onFoulAndMiss() {
         updateHighestBreak();
-        reminder = "Foul and miss";
+        reminder = "Foul and miss.";
         currentState = PlayerState.DECIDING;
     }
 
@@ -194,6 +194,10 @@ public class Player {
 
     public void onTouchingBall() {
         reminder += " Touching ball.";
+    }
+
+    public void onFreeBall() {
+        reminder += " Free ball.";
     }
 
     public void onWin() {

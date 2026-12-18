@@ -28,7 +28,7 @@ public class MainActivity extends AppCompatActivity {
         gameView = findViewById(R.id.gameView);
         gameController = new GameController(gameView);
         // Ask the player whether to retake a foul-and-miss shot
-        gameController.SetFoulAndMissListener(this::showRetakeDialog);
+        gameController.SetFoulAndMissListener(this::showFoulAndMissDialog);
         // set controller to touch event
         gameView.setOnTouchListener((v, event) -> {
             // Convert screen coordinates to world coordinates
@@ -75,19 +75,29 @@ public class MainActivity extends AppCompatActivity {
         gameLoopHandler.removeCallbacksAndMessages(null);
     }
 
-    private void showRetakeDialog() {
+    private void showFoulAndMissDialog(boolean isFreeBall) {
         if (isFinishing() || isDestroyed()) return;
+        CharSequence[] options = isFreeBall ?
+                new CharSequence[]{
+                "Retake shot from original position",
+                "Continue from current position",
+                "Continue playing with free ball"
+        }
+                : new CharSequence[]{
+                "Retake shot from original position",
+                "Continue from current position"
+        };
+        // TODO: Better UI
         new AlertDialog.Builder(this)
                 .setTitle("Foul and miss")
                 .setCancelable(false)
-                .setItems(new CharSequence[]{
-                        "Retake shot from original position",
-                        "Continue from current position"
-                }, (dialog, which) -> {
+                .setItems(options, (dialog, which) -> {
                     if (which == 0) {
                         gameController.RetakeShot();
-                    } else {
+                    } else if (which == 1) {
                         gameController.ContinueShot();
+                    } else {
+                        gameController.ContinueShotWithFreeBall();
                     }
                 })
                 .show();

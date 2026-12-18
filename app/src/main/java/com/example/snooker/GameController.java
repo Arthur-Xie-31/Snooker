@@ -24,7 +24,7 @@ import java.util.TreeSet;
 public class GameController {
     // Callback used to ask the player whether to retake a foul-and-miss shot.
     public interface FoulAndMissListener {
-        void onRetakeDecisionRequired();
+        void onRetakeDecisionRequired(boolean isFreeBall);
     }
 
     private final GameView gameView;
@@ -43,6 +43,7 @@ public class GameController {
     private final Set<RedBall> redBalls = new HashSet<>();
     // Color balls are always ordered by their points
     private final TreeSet<RedBall> colorBalls = new TreeSet<>(Comparator.comparingInt(RedBall::GetScore));
+    private Set<RedBall> targetBalls;
     // Whether current round to pot red ball or color ball
     private boolean isTargetRed = true;
     private boolean isCleanColor = false;
@@ -50,6 +51,7 @@ public class GameController {
     private Ball firstHitBall = null;
     private FoulAndMissListener foulAndMissListener;
     private final Set<RedBall> touchingBalls = new HashSet<>();
+    private boolean isFreeBall = false;
 
     GameController(GameView gameView) {
         this.gameView = gameView;
@@ -79,6 +81,8 @@ public class GameController {
         // 2.3 Create the cue ball
         cueBall = new CueBall(world, Table.WIDTH / 12 * 5, Table.LENGTH / 5);  // Cue ball
         allRemainingBalls.add(cueBall);
+        // 2.4 Initial target is red
+        targetBalls = new HashSet<>(redBalls);
 
         // 3. Create player
         currentPlayer = new Player("Mark Selby", world, cueBall.GetPosition());
@@ -201,51 +205,9 @@ public class GameController {
         // 2.1 Check potted balls in the last frame
         table.CheckPottedBalls(allRemainingBalls);
 
-        // 2.2 Check if all balls have stopped moving, if so, check foul or not
+        // 2.2 Check if all balls have stopped moving, if so, claim pot result
         if ((currentPlayer.getCurrentState() == Player.PlayerState.MOVING) && isAllBallStopped()) {
-            ShotResult shotResult = CheckFoulAndCollectScore();
-            // reset the first hit ball to null
-            firstHitBall = null;
-            if (shotResult.IsFoul()) {
-                if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
-                    currentPlayer.onCueBallFoul();
-                } else if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
-                    currentPlayer.onFoulAndMiss();
-                    if (foulAndMissListener != null) {
-                        foulAndMissListener.onRetakeDecisionRequired();
-                    }
-                    // return early to avoid modify isTargetRed flag
-                    return;
-                } else {
-                    currentPlayer.onFoul();
-                }
-                isTargetRed = true;
-            } else {
-                if (shotResult.GetShotScore() > 0) {
-                    currentPlayer.AddBreak(shotResult.GetShotScore());
-                    isTargetRed = !isTargetRed;
-                } else {
-                    currentPlayer.onNoBallPotted();
-                    isTargetRed = true;
-                }
-            }
-
-            // 3. claim touching ball
-            if (shotResult.HasState(ShotResult.ShotState.TOUCHING_BALL)) {
-                currentPlayer.onTouchingBall();
-            }
-
-            // update the snapshot for future potential retake
-            updateSnapshot();
-            // Check if won the frame
-            if (redBalls.isEmpty() && colorBalls.isEmpty()) {
-                currentPlayer.onWin();
-            }
-            // Check if it is color cleaning now
-            if (redBalls.isEmpty() && isTargetRed) {
-                isTargetRed = false;
-                isCleanColor = true;
-            }
+            checkAndClaimPotResult();
         }
     }
 
@@ -257,18 +219,103 @@ public class GameController {
         return true;
     }
 
-    private ShotResult CheckFoulAndCollectScore() {
-        Set<RedBall> targetBalls = isTargetRed ? redBalls
-                : isCleanColor ? Set.of(colorBalls.first()) : colorBalls;
-        ShotResult shotResult = new ShotResult();
+    private void checkAndClaimPotResult() {
+        // 1. Check foul and collect valid points
+        ShotResult shotResult = CheckFoulAndCollectScore();
 
-        // 0. Check touching ball foul
+        // 2.1 Determine the next round pot target
+        boolean isNextTargetRed = true;
+        if (shotResult.GetShotScore() > 0) {
+            isNextTargetRed = !isTargetRed;
+        }
+        boolean isNextCleanColor = false;
+        if (redBalls.isEmpty() && isNextTargetRed) {
+            isNextTargetRed = false;
+            isNextCleanColor = true;
+        }
+        Set<RedBall> nextTargetBalls;
+        if (isNextTargetRed) {
+            nextTargetBalls = redBalls;
+        } else {
+            nextTargetBalls = isNextCleanColor ? Set.of(colorBalls.first()) : colorBalls;
+        }
+
+        // 2.2 Check touching ball and free ball
+        CheckTouchingBallAndFreeBall(shotResult, nextTargetBalls, isNextCleanColor);
+
+        // 3 Claim pot result
+        if (shotResult.IsFoul()) {
+            // 3.1 claim foul
+            if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
+                currentPlayer.onCueBallFoul();
+            } else if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
+                currentPlayer.onFoulAndMiss();
+            } else {
+                currentPlayer.onFoul();
+            }
+
+            // 3.2 claim free ball
+            if (shotResult.HasState(ShotResult.ShotState.FREE_BALL)) {
+                currentPlayer.onFreeBall();
+            }
+        } else {
+            // 3.3 claim valid pot
+            if (shotResult.GetShotScore() > 0) {
+                currentPlayer.AddBreak(shotResult.GetShotScore());
+            } else {
+                currentPlayer.onNoBallPotted();
+            }
+        }
+        // 3.4 claim touching ball
+        if (shotResult.HasState(ShotResult.ShotState.TOUCHING_BALL)) {
+            currentPlayer.onTouchingBall();
+        }
+
+        // 4 Ask player to decide when foul and miss
+        // TODO: Special handle for FOUL_AND_MISS + CUE_BALL_FOUL + FREE_BALL
+        if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
+            if (foulAndMissListener != null) {
+                foulAndMissListener.onRetakeDecisionRequired(isFreeBall);
+                // return early to avoid updating snapshot and modifying targets
+                return;
+            }
+        }
+
+        // 5 update the snapshot for future potential retake
+        updateSnapshot();
+
+        // 6 Check if won the frame
+        if (redBalls.isEmpty() && colorBalls.isEmpty()) {
+            currentPlayer.onWin();
+            return;
+        }
+
+        // 7 Update targets
+        targetBalls = new HashSet<>(nextTargetBalls);
+        isTargetRed = isNextTargetRed;
+        isCleanColor = isNextCleanColor;
+    }
+
+    private ShotResult CheckFoulAndCollectScore() {
+        ShotResult shotResult = new ShotResult();
+        int freeBallPoint = 1;
+        // 0. Extend target balls to all balls for free ball
+        if (isFreeBall) {
+            if (!isCleanColor) {
+                targetBalls.addAll(redBalls);
+            } else {
+                freeBallPoint = colorBalls.first().GetScore();
+            }
+            targetBalls.addAll(colorBalls);
+        }
+
+        // 1. Check touching ball foul
         if ((firstHitBall != null) && (touchingBalls.contains(firstHitBall))) {
             shotResult.AddState(ShotResult.ShotState.FOUL);
         }
 
-        // 1. Check foul and miss
-        // 1.1 Touching ball should be regarded as the first hit ball
+        // 2. Check foul and miss
+        // 2.1 Touching ball should be regarded as the first hit ball
         for (RedBall ball : touchingBalls) {
             if (targetBalls.contains(ball)) {
                 firstHitBall = ball;
@@ -278,10 +325,8 @@ public class GameController {
         if ((firstHitBall == null) || (!targetBalls.contains(firstHitBall))) {
             shotResult.AddState(ShotResult.ShotState.FOUL_AND_MISS);
         }
-        // 1.3 Do not forget to clear touchingBalls set
-        touchingBalls.clear();
 
-        // 2. Check all the potted balls and collect score first
+        // 3. Check all the potted balls and collect score first
         Set<RedBall> pottedBallsInThisShot = new HashSet<>();
         for (Ball ball : allRemainingBalls) {
             if (ball.IsPotted()) {
@@ -291,12 +336,12 @@ public class GameController {
                     cueBall.ResetToDefaultPlace();
                 } else if (ball instanceof RedBall) {
                     RedBall pottedBall = (RedBall) ball;
-                    if (!targetBalls.contains(pottedBall)) {
+                    if (!targetBalls.contains(pottedBall) || (!isTargetRed && (firstHitBall != pottedBall))) {
                         // 1.2 color ball fall when target red ball, or red ball fall when target color ball
                         shotResult.AddState(ShotResult.ShotState.FOUL);
                     } else {
                         // 1.3 Valid goal
-                        shotResult.AddScore(pottedBall.GetScore());
+                        shotResult.AddScore(isFreeBall ? freeBallPoint : pottedBall.GetScore());
                     }
                     pottedBallsInThisShot.add(pottedBall);
                 }
@@ -321,7 +366,16 @@ public class GameController {
             }
         }
 
-        // 4. Check touching ball
+        // reset the first hit ball and touching balls
+        firstHitBall = null;
+        touchingBalls.clear();
+
+        return shotResult;
+    }
+
+    private void CheckTouchingBallAndFreeBall(ShotResult shotResult, Set<RedBall> nextTargetBalls,
+                                              boolean isNextCleanColor) {
+        // 1. Check touching ball
         for (Ball ball : allRemainingBalls) {
             if (ball instanceof CueBall)
                 continue;
@@ -331,7 +385,29 @@ public class GameController {
             }
         }
 
-        return shotResult;
+        // 2. Check free ball for foul
+        if (shotResult.IsFoul()) {
+            // 2.1 Determine obstacles
+            Set<RedBall> obstacleBalls = new HashSet<>(colorBalls);
+            if (isNextCleanColor) {
+                obstacleBalls.removeAll(nextTargetBalls);
+            }
+
+            // 2.2 Check if any of the target balls are completely visible
+            isFreeBall = true;
+            for (RedBall targetBall : nextTargetBalls) {
+                if (targetBall.IsCompletelyVisible(cueBall, obstacleBalls)) {
+                    isFreeBall = false;
+                }
+            }
+
+            // 2.3 Determine free ball
+            if (isFreeBall) {
+                shotResult.AddState(ShotResult.ShotState.FREE_BALL);
+            }
+        } else {
+            isFreeBall = false;
+        }
     }
 
     private static Ball GetBall(Fixture fixture) {
@@ -342,19 +418,44 @@ public class GameController {
     // User selected to retake the shot from UI
     public void RetakeShot() {
         if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
+            Set<Ball> pottedBallsNeedToBePutBack = new HashSet<>();
             for (Ball ball : allRemainingBalls) {
                 ball.PutBack();
             }
             for (Ball ball : pottedBalls) {
                 ball.PutBack();
+                if (!ball.IsPotted()) {
+                    pottedBallsNeedToBePutBack.add(ball);
+                }
             }
+            allRemainingBalls.addAll(pottedBallsNeedToBePutBack);
+            pottedBalls.removeAll(pottedBallsNeedToBePutBack);
+            isFreeBall = false;
+
             currentPlayer.onActionFinish();
         }
     }
+
     // User selected to continue the shot from UI
     public void ContinueShot() {
         if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
             updateSnapshot();
+            if (redBalls.isEmpty()) {
+                isTargetRed = false;
+                isCleanColor = true;
+            } else {
+                isTargetRed = true;
+            }
+            isFreeBall = false;
+            currentPlayer.onActionFinish();
+        }
+    }
+
+    // User selected to continue with free ball from UI
+    public void ContinueShotWithFreeBall() {
+        if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
+            updateSnapshot();
+            isFreeBall = true;
             if (redBalls.isEmpty()) {
                 isTargetRed = false;
                 isCleanColor = true;
