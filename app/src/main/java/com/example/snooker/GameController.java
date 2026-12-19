@@ -24,7 +24,7 @@ import java.util.TreeSet;
 public class GameController {
     // Callback used to ask the player whether to retake a foul-and-miss shot.
     public interface FoulAndMissListener {
-        void onRetakeDecisionRequired(boolean isFreeBall);
+        void onRetakeDecisionRequired(boolean isFreeBall, boolean isCueBallFoul);
     }
 
     private final GameView gameView;
@@ -246,12 +246,12 @@ public class GameController {
         // 3 Claim pot result
         if (shotResult.IsFoul()) {
             // 3.1 claim foul
-            if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
-                currentPlayer.onCueBallFoul();
-            } else if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
+            if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
                 currentPlayer.onFoulAndMiss();
-            } else {
-                currentPlayer.onFoul();
+            } else if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
+                currentPlayer.onFoul(true);
+            } else{
+                currentPlayer.onFoul(false);
             }
 
             // 3.2 claim free ball
@@ -271,11 +271,13 @@ public class GameController {
             currentPlayer.onTouchingBall();
         }
 
+        // TODO: When there are 2 players, A can also force B to continue even if it's just a FOUL
         // 4 Ask player to decide when foul and miss
-        // TODO: Special handle for FOUL_AND_MISS + CUE_BALL_FOUL + FREE_BALL
         if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
             if (foulAndMissListener != null) {
-                foulAndMissListener.onRetakeDecisionRequired(isFreeBall);
+                foulAndMissListener.onRetakeDecisionRequired(
+                        shotResult.HasState(ShotResult.ShotState.FREE_BALL),
+                        shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL));
                 // return early to avoid updating snapshot and modifying targets
                 return;
             }
@@ -366,6 +368,8 @@ public class GameController {
             }
         }
 
+        // TODO: If this is a free ball pot, and the free ball just snookered, it should be a FOUL
+
         // reset the first hit ball and touching balls
         firstHitBall = null;
         touchingBalls.clear();
@@ -387,6 +391,7 @@ public class GameController {
 
         // 2. Check free ball for foul
         if (shotResult.IsFoul()) {
+            // TODO: Consider how to Check free ball when cue ball can be placed in D-area
             // 2.1 Determine obstacles
             Set<RedBall> obstacleBalls = new HashSet<>(colorBalls);
             if (isNextCleanColor) {
@@ -436,33 +441,26 @@ public class GameController {
         }
     }
 
-    // User selected to continue the shot from UI
-    public void ContinueShot() {
+    /** User selected continue to pot from UI
+     *
+     * @param placeCueBall Weather need to replace cue ball in D-area prior to pot or not
+     * @param withFreeBall Weather pot free ball or not
+     */
+    public void ContinuePot(boolean placeCueBall, boolean withFreeBall) {
         if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
             updateSnapshot();
+            isFreeBall = withFreeBall;
             if (redBalls.isEmpty()) {
                 isTargetRed = false;
                 isCleanColor = true;
             } else {
                 isTargetRed = true;
             }
-            isFreeBall = false;
-            currentPlayer.onActionFinish();
-        }
-    }
-
-    // User selected to continue with free ball from UI
-    public void ContinueShotWithFreeBall() {
-        if (currentPlayer.getCurrentState() == Player.PlayerState.DECIDING) {
-            updateSnapshot();
-            isFreeBall = true;
-            if (redBalls.isEmpty()) {
-                isTargetRed = false;
-                isCleanColor = true;
+            if (placeCueBall) {
+                currentPlayer.onPlacingCueBallInDArea();
             } else {
-                isTargetRed = true;
+                currentPlayer.onActionFinish();
             }
-            currentPlayer.onActionFinish();
         }
     }
 

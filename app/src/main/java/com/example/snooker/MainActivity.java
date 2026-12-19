@@ -11,6 +11,9 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import org.jbox2d.common.Vec2;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class MainActivity extends AppCompatActivity {
     private GameController gameController;
     private GameView gameView;
@@ -75,31 +78,37 @@ public class MainActivity extends AppCompatActivity {
         gameLoopHandler.removeCallbacksAndMessages(null);
     }
 
-    private void showFoulAndMissDialog(boolean isFreeBall) {
+    private void showFoulAndMissDialog(boolean isFreeBall, boolean isCueBallFoul) {
         if (isFinishing() || isDestroyed()) return;
-        CharSequence[] options = isFreeBall ?
-                new CharSequence[]{
-                "Retake shot from original position",
-                "Continue from current position",
-                "Continue playing with free ball"
+
+        List<CharSequence> options = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        options.add("Retake shot from original position");
+        actions.add(() -> gameController.RetakeShot());
+        if (!isCueBallFoul) {
+            options.add("Continue pot from current position");
+            actions.add(() -> gameController.ContinuePot(false, false));
+        } else {
+            options.add("Continue pot from D-area");
+            actions.add(() -> gameController.ContinuePot(true, false));
         }
-                : new CharSequence[]{
-                "Retake shot from original position",
-                "Continue from current position"
-        };
+        if (isFreeBall) {
+            if (isCueBallFoul) {
+                options.add("Continue pot from D-area with free ball");
+                actions.add(() -> gameController.ContinuePot(true, true));
+            } else {
+                options.add("Continue pot from current position with free ball");
+                actions.add(() -> gameController.ContinuePot(false, true));
+            }
+        }
+
         // TODO: Better UI
         new AlertDialog.Builder(this)
                 .setTitle("Foul and miss")
                 .setCancelable(false)
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        gameController.RetakeShot();
-                    } else if (which == 1) {
-                        gameController.ContinueShot();
-                    } else {
-                        gameController.ContinueShotWithFreeBall();
-                    }
-                })
+                .setItems(options.toArray(new CharSequence[0]),
+                        (dialog, which) -> actions.get(which).run())
                 .show();
     }
 }

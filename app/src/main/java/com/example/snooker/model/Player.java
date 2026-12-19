@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import androidx.annotation.NonNull;
 
 import com.example.snooker.GameView;
+import com.example.snooker.util.Utility;
 
 import org.jbox2d.collision.shapes.CircleShape;
 import org.jbox2d.common.Vec2;
@@ -102,9 +103,7 @@ public class Player {
 
     public void feathering(Vec2 touchPoint, Vec2 originPoint) {
         if (currentState == PlayerState.FEATHERING) {
-            float dx = touchPoint.x - originPoint.x;
-            float dy = touchPoint.y - originPoint.y;
-            float distance = (float) Math.sqrt(dx * dx + dy * dy);
+            float distance = Utility.Distance(touchPoint, originPoint);
             cuePower = Math.max(MIN_POWER, distance);
             cuePower = Math.min(cuePower, MAX_POWER);
             cueBallPosition = originPoint;
@@ -119,7 +118,7 @@ public class Player {
             float dy = aimingPoint.y - cueBallPosition.y;
 
             // Normalize direction
-            float length = (float) Math.sqrt(dx * dx + dy * dy);
+            float length = Utility.Length(dx, dy);
             if (length > 0.01f) {
                 dx /= length;
                 dy /= length;
@@ -140,9 +139,8 @@ public class Player {
 
     public void Cueing(CueBall cueBall) {
         if (currentState == PlayerState.CUEING) {
-            Vec2 distance = new Vec2(cueBall.GetPosition().x - cueTip.getPosition().x,
-                    cueBall.GetPosition().y - cueTip.getPosition().y);
-            if (distance.length() <= Ball.RADIUS + CUE_TIP_RADIUS) {
+            float distance = Utility.Distance(cueBall.GetPosition(), cueTip.getPosition());
+            if (distance <= Ball.RADIUS + CUE_TIP_RADIUS) {
                 TakeShot(cueBall);
                 currentState = PlayerState.MOVING;
             } else {
@@ -161,22 +159,25 @@ public class Player {
         cueTip.setAngularVelocity(0);
     }
 
-    public void onFoul() {
+    public void onFoul(boolean isCueBallFoul) {
         updateHighestBreak();
         reminder = "Foul.";
-        currentState = PlayerState.AIMING;
+        if (isCueBallFoul) {
+            onPlacingCueBallInDArea();
+        } else {
+            currentState = PlayerState.AIMING;
+        }
+    }
+
+    public void onPlacingCueBallInDArea() {
+        reminder += "Place the cue ball in D-area to pot.";
+        currentState = PlayerState.PLACING_CUE_BALL;
     }
 
     public void onFoulAndMiss() {
         updateHighestBreak();
         reminder = "Foul and miss.";
         currentState = PlayerState.DECIDING;
-    }
-
-    public void onCueBallFoul() {
-        updateHighestBreak();
-        reminder = "Foul, continue to pot from the D-area.";
-        currentState = PlayerState.PLACING_CUE_BALL;
     }
 
     public void AddBreak(int point) {
@@ -258,7 +259,7 @@ public class Player {
         float dx = cueBallPosition.x - aimingPoint.x;
         float dy = cueBallPosition.y - aimingPoint.y;
         // Normalize direction
-        float directionLength = (float) Math.sqrt(dx * dx + dy * dy);
+        float directionLength = Utility.Length(dx, dy);
         if (directionLength > 0.01f) {
             dx /= directionLength;
             dy /= directionLength;
@@ -310,7 +311,7 @@ public class Player {
             dx = hitBall.GetPosition().x - minHitPoint.x;
             dy = hitBall.GetPosition().y - minHitPoint.y;
             // Normalize direction
-            directionLength = (float) Math.sqrt(dx * dx + dy * dy);
+            directionLength = Utility.Length(dx, dy);
             if (directionLength > 0.01f) {
                 dx /= directionLength;
                 dy /= directionLength;

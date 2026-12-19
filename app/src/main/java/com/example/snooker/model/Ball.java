@@ -3,7 +3,6 @@ package com.example.snooker.model;
 import static com.example.snooker.GameView.WORLD_SCALE;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -13,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.example.snooker.GameView;
+import com.example.snooker.util.Utility;
 
 import org.jbox2d.collision.shapes.CircleShape;
 import org.jbox2d.common.Vec2;
@@ -177,20 +177,13 @@ public abstract class Ball extends Drawable {
     }
 
     public final boolean CheckCoincide(final Vec2 placePosition) {
-        float dx = placePosition.x - body.getPosition().x;
-        float dy = placePosition.y - body.getPosition().y;
-        return (Math.sqrt(dx * dx + dy * dy) < (Ball.RADIUS * 2));
+        return Utility.Distance(placePosition, body.getPosition()) <= (Ball.RADIUS * 2);
     }
 
     public final boolean CheckTouching(Ball ball) {
         if (this == ball) return false;
-        float dx = ball.GetPosition().x - body.getPosition().x;
-        float dy = ball.GetPosition().y - body.getPosition().y;
-        if (Math.sqrt(dx * dx + dy * dy) < (Ball.RADIUS * 2 + 0.1f * WORLD_SCALE)) {
-            return true;
-        } else {
-            return false;
-        }
+        return Utility.Distance(ball.GetPosition(), body.getPosition())
+                < (Ball.RADIUS * 2 + 0.1f * WORLD_SCALE);
     }
 
     public void ResetToDefaultPlace() {
