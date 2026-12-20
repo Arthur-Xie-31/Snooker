@@ -27,6 +27,8 @@ public class Table extends Drawable {
     public static final float LENGTH = 366f * WORLD_SCALE;
     // snooker table width
     public static final float WIDTH = 183f * WORLD_SCALE;
+    public static final Vec2 D_AREA_CENTER = new Vec2(WIDTH / 2, LENGTH / 5);
+    public static final float D_AREA_RADIUS = WIDTH / 6;
 
     // Cushions
     private final Set<Cushion> cushions = new HashSet<>();
@@ -126,5 +128,38 @@ public class Table extends Drawable {
             }
         }
         return hitPoint;
+    }
+
+    // Basically travel the D-area with specific step length, and see if it's a free ball
+    public static boolean CheckFreeBallForTheWholeDArea(Set<RedBall> targetBalls,
+                                                 Set<RedBall> obstacleBalls,
+                                                 Set<Ball> allBalls) {
+        final float step = Ball.RADIUS / 2f;
+        final float xStart = D_AREA_CENTER.x - D_AREA_RADIUS;
+        final float xEnd = D_AREA_CENTER.x + D_AREA_RADIUS;
+        final float yStart = D_AREA_CENTER.y - D_AREA_RADIUS;
+        final float yEnd = D_AREA_CENTER.y;
+
+        for (float x = xStart; x <= xEnd; x += step) {
+            for (float y = yStart; y <= yEnd; y += step) {
+                Vec2 cueBallPosition = CueBall.GetValidPositionInDArea(new Vec2(x, y), allBalls);
+                if (!CheckFreeBall(cueBallPosition, targetBalls, obstacleBalls)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    public static boolean CheckFreeBall(Vec2 cueBallPosition,
+                                 Set<RedBall> targetBalls, Set<RedBall> obstacleBalls) {
+        boolean isFreeBall = true;
+        for (RedBall targetBall : targetBalls) {
+            if (targetBall.IsCompletelyVisible(cueBallPosition, obstacleBalls)) {
+                isFreeBall = false;
+            }
+        }
+        return isFreeBall;
     }
 }

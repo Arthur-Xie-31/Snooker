@@ -241,7 +241,8 @@ public class GameController {
         }
 
         // 2.2 Check touching ball and free ball
-        CheckTouchingBallAndFreeBall(shotResult, nextTargetBalls, isNextCleanColor);
+        CheckTouchingBallAndFreeBall(shotResult, nextTargetBalls, isNextCleanColor,
+                shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL));
 
         // 3 Claim pot result
         if (shotResult.IsFoul()) {
@@ -378,7 +379,7 @@ public class GameController {
     }
 
     private void CheckTouchingBallAndFreeBall(ShotResult shotResult, Set<RedBall> nextTargetBalls,
-                                              boolean isNextCleanColor) {
+                                              boolean isNextCleanColor, boolean isCueBallInHand) {
         // 1. Check touching ball
         for (Ball ball : allRemainingBalls) {
             if (ball instanceof CueBall)
@@ -391,22 +392,23 @@ public class GameController {
 
         // 2. Check free ball for foul
         if (shotResult.IsFoul()) {
-            // TODO: Consider how to Check free ball when cue ball can be placed in D-area
             // 2.1 Determine obstacles
             Set<RedBall> obstacleBalls = new HashSet<>(colorBalls);
             if (isNextCleanColor) {
                 obstacleBalls.removeAll(nextTargetBalls);
             }
 
-            // 2.2 Check if any of the target balls are completely visible
-            isFreeBall = true;
-            for (RedBall targetBall : nextTargetBalls) {
-                if (targetBall.IsCompletelyVisible(cueBall, obstacleBalls)) {
-                    isFreeBall = false;
-                }
+            // 2.2 If the cue ball is in-hand, we need to check free ball for the whole D-area;
+            //     Otherwise, we just need to check free ball for the current cue ball position.
+            if (isCueBallInHand) {
+                isFreeBall = Table.CheckFreeBallForTheWholeDArea(
+                        nextTargetBalls, obstacleBalls, allRemainingBalls);
+            } else {
+                isFreeBall = Table.CheckFreeBall(
+                        cueBall.GetPosition(), nextTargetBalls, obstacleBalls);
             }
 
-            // 2.3 Determine free ball
+            // 2.3 Add free ball state to shot result
             if (isFreeBall) {
                 shotResult.AddState(ShotResult.ShotState.FREE_BALL);
             }

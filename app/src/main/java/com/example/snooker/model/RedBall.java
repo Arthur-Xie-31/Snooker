@@ -26,12 +26,11 @@ public class RedBall extends Ball{
      * A ball is completely visible when no other ball on the table overlaps its
      * outline as seen from the cue ball (i.e. the cue ball can see both edges).
      */
-    public boolean IsCompletelyVisible(CueBall cueBall, final Set<RedBall> obstacleBalls) {
-        Vec2 cuePosition = cueBall.GetPosition();
+    public boolean IsCompletelyVisible(Vec2 cuePosition, final Set<RedBall> obstacleBalls) {
         Vec2 targetPosition = GetPosition();
         float targetDistance = Utility.Distance(cuePosition, targetPosition);
-        // Already touching / overlapping the cue ball.
-        if (targetDistance < (Ball.RADIUS * 2 + 0.1f)) {
+        // Already overlapping the cue ball, should not happens.
+        if (targetDistance < (Ball.RADIUS * 2)) {
             return true;
         }
 

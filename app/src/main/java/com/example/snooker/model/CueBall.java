@@ -3,6 +3,8 @@ package com.example.snooker.model;
 import android.graphics.Color;
 import android.util.Log;
 
+import com.example.snooker.util.Utility;
+
 import org.jbox2d.common.Vec2;
 import org.jbox2d.dynamics.World;
 
@@ -20,32 +22,36 @@ public class CueBall extends Ball{
     }
 
     public void PlaceInDArea(Vec2 position, Set<Ball> allBalls) {
-        float x = position.x;
-        float y = position.y;
-        if (y > Table.LENGTH / 5) {
-            y = Table.LENGTH / 5;
+        SetPosition(GetValidPositionInDArea(position, allBalls));
+    }
+
+    public static Vec2 GetValidPositionInDArea(Vec2 originalPosition, Set<Ball> allBalls) {
+        float x = originalPosition.x;
+        float y = originalPosition.y;
+        if (y > Table.D_AREA_CENTER.y) {
+            y = Table.D_AREA_CENTER.y;
         }
 
-        float dx = x - (Table.WIDTH / 2);
-        float dy = y - (Table.LENGTH / 5);
-        float distance = (float) Math.sqrt(dx * dx + dy * dy);
-        if (distance > (Table.WIDTH / 6)) {
-            float ratio = (Table.WIDTH / 6) / distance;
+        float dx = x - Table.D_AREA_CENTER.x;
+        float dy = y - Table.D_AREA_CENTER.y;
+        float distance = Utility.Length(dx, dy);
+        if (distance > Table.D_AREA_RADIUS) {
+            float ratio = Table.D_AREA_RADIUS / distance;
             dx *= ratio;
             dy *= ratio;
-            x = (Table.WIDTH / 2) + dx;
-            y = (Table.LENGTH / 5) + dy;
+            x = Table.D_AREA_CENTER.x + dx;
+            y = Table.D_AREA_CENTER.y + dy;
         }
 
-        Vec2 placePosition = new Vec2(x, y);
+        Vec2 validPosition = new Vec2(x, y);
         for (Ball ball : allBalls) {
             if (ball instanceof CueBall) continue;
             if (ball.IsPotted()) continue;
-            if (ball.CheckCoincide(placePosition)) {
-                placePosition.y -= (Ball.RADIUS * 2);
+            if (ball.CheckCoincide(validPosition)) {
+                validPosition.y -= (Ball.RADIUS * 2);
             }
         }
-
-        SetPosition(placePosition);
+        
+        return validPosition;
     }
 }
