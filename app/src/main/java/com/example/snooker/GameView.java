@@ -9,6 +9,8 @@ import androidx.annotation.NonNull;
 
 import com.example.snooker.model.Ball;
 import com.example.snooker.model.Player;
+import com.example.snooker.model.PlayerHolder;
+import com.example.snooker.model.Referee;
 import com.example.snooker.model.Table;
 
 import java.util.HashSet;
@@ -23,7 +25,8 @@ public class GameView extends View {
     private Table table;
     // All balls
     private Set<Ball> balls = new HashSet<>();
-    private Player player;
+    private PlayerHolder player;
+    private Referee referee;
 
     public GameView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -32,10 +35,11 @@ public class GameView extends View {
         setFocusableInTouchMode(true);
     }
 
-    public void setGameModel(Table table, Set<Ball> balls, Player player) {
+    public void setGameModel(Table table, Set<Ball> balls, PlayerHolder player, Referee referee) {
         this.table = table;
         this.balls.addAll(balls);
         this.player = player;
+        this.referee = referee;
     }
 
     @Override
@@ -62,6 +66,9 @@ public class GameView extends View {
         }
 
         // 3. Draw player with their cue, aiming line and scores
-        player.draw(canvas, balls, table);
+        player.GetCurrentPlayer().draw(canvas, balls, table);
+
+        // 4. Draw referee with their claims
+        referee.draw(canvas);
     }
 }

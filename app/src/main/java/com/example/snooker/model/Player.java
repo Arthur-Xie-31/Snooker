@@ -36,12 +36,11 @@ public class Player {
     private int score = 0;
     private int breakScore = 0;
     private int highestBreak = 0;
-    private String reminder;
 
     public enum PlayerState {
         PLACING_CUE_BALL,    // Player place the cue ball in D-area
-        AIMING,              // Player determine cue direction
-        FEATHERING,          // Player determine cue power
+        AIMING,              // Player determine cue direction on UI
+        FEATHERING,          // Player determine cue power on UI
         CUEING,              // Player cueing, UI do nothing
         MOVING,              // Ball is moving, player do nothing
         DECIDING,            // Player making decisions on pop-up window
@@ -61,7 +60,6 @@ public class Player {
 
     public Player(String name, World world, Vec2 defaultCueBallPosition) {
         this.name = name;
-        this.reminder = name + " to break";
         this.cueBallPosition = defaultCueBallPosition;
 
         // Cue paint
@@ -91,8 +89,16 @@ public class Player {
         cueTip.createFixture(cueTipFixture);
     }
 
-    public void toBreak() {
-        currentState = PlayerState.PLACING_CUE_BALL;
+    public String GetName () {
+        return name;
+    }
+
+    public int GetBreak() {
+        return breakScore;
+    }
+
+    public int GetFrameWon() {
+        return frame;
     }
 
     public void Aiming(Vec2 touchPoint) {
@@ -161,7 +167,6 @@ public class Player {
 
     public void onFoul(boolean isCueBallFoul) {
         updateHighestBreak();
-        reminder = "Foul.";
         if (isCueBallFoul) {
             onPlacingCueBallInDArea();
         } else {
@@ -170,42 +175,30 @@ public class Player {
     }
 
     public void onPlacingCueBallInDArea() {
-        reminder += "Place the cue ball in D-area to pot.";
         currentState = PlayerState.PLACING_CUE_BALL;
     }
 
     public void onFoulAndMiss() {
         updateHighestBreak();
-        reminder = "Foul and miss.";
         currentState = PlayerState.DECIDING;
     }
 
-    public void AddBreak(int point) {
+    public int AddBreak(int point) {
         breakScore += point;
         score += point;
-        reminder = breakScore + ".";
         currentState = PlayerState.AIMING;
+        return breakScore;
     }
 
     public void onNoBallPotted() {
         updateHighestBreak();
-        reminder = name + ", " + breakScore + ".";
         currentState = PlayerState.AIMING;
-    }
-
-    public void onTouchingBall() {
-        reminder += " Touching ball.";
-    }
-
-    public void onFreeBall() {
-        reminder += " Free ball.";
     }
 
     public void onWin() {
         updateHighestBreak();
         score = 0;
         frame++;
-        reminder = name + " won the frame. The highest break so far is " + highestBreak + ".";
         currentState = PlayerState.WON;
     }
 
@@ -214,7 +207,7 @@ public class Player {
         breakScore = 0;
     }
 
-    public PlayerState getCurrentState() {
+    public PlayerState getState() {
         return currentState;
     }
 
@@ -344,7 +337,6 @@ public class Player {
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
         String text = name + ", break: " + breakScore + ", score: " + score + ", frame: " + frame + ".";
-        canvas.drawText(text, 40, Table.LENGTH * GetScale() + 40, textPaint);
-        canvas.drawText(reminder, 40, Table.LENGTH * GetScale() + 140, textPaint);
+        canvas.drawText(text, 40, Table.LENGTH * GetScale() + 60, textPaint);
     }
 }
