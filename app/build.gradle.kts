@@ -45,6 +45,6 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
 
     // Add JBox2D physics engine
-    implementation("org.jbox2d:jbox2d-library:2.2.1")
+    implementation("org.jbox2d:jbox2d-library:2.2.1.1")
     implementation("org.jbox2d:jbox2d-serialization:1.1.0")
 }

@@ -46,8 +46,8 @@ public class Player {
         CUEING,              // Player cueing, UI do nothing
         MOVING,              // Ball is moving, player do nothing
         DECIDING,            // Player making decisions on pop-up window
-        OFF_TABLE,
-        WON                  // Frame over, player touch anywhere to start new frame
+        OFF_TABLE,           // Player off the table - opponent is playing
+        FRAME_OVER           // Frame over, player touch anywhere to start new frame
     }
     private PlayerState currentState = PlayerState.PLACING_CUE_BALL;
 
@@ -99,6 +99,10 @@ public class Player {
 
     public int GetBreak() {
         return breakScore;
+    }
+
+    public int GetPoints() {
+        return score;
     }
 
     public int GetFrameWon() {
@@ -197,11 +201,11 @@ public class Player {
         return breakScore;
     }
 
-    public void onWin() {
+    public void onFrameOver() {
         updateHighestBreak();
         score = 0;
         frame++;
-        currentState = PlayerState.WON;
+        currentState = PlayerState.FRAME_OVER;
     }
 
     private void updateHighestBreak() {
@@ -230,7 +234,7 @@ public class Player {
             case MOVING:
                 currentState = PlayerState.AIMING;
                 break;
-            case WON:
+            case FRAME_OVER:
                 currentState = PlayerState.OFF_TABLE;
                 break;
             default:
@@ -338,10 +342,10 @@ public class Player {
         textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
-        // String text = name + ", break: " + breakScore + ", score: " + score + ", frame: " + frame + ".";
-        String text = isHomePlayer ? (name + "      " + score + " , " + frame)
-                : (frame + " , " + score + "     " + name);
-        float x = isHomePlayer ? 40 : (Table.WIDTH * GetScale() / 2 + 100);
+        String text = isHomePlayer ? (score + " , " + frame) : (frame + " , " + score);
+        float x = isHomePlayer ? (Table.WIDTH * GetScale() / 2 - 200) : (Table.WIDTH * GetScale() / 2 + 90);
         canvas.drawText(text, x, Table.LENGTH * GetScale() + 60, textPaint);
+        x = isHomePlayer ? 40 : (Table.WIDTH * GetScale() - 300);
+        canvas.drawText(name, x, Table.LENGTH * GetScale() + 60, textPaint);
     }
 }

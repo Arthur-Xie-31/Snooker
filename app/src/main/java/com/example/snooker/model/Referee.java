@@ -27,32 +27,26 @@ public class Referee {
         playerHolder.GetCurrentPlayer().onPlacingCueBallInDArea();
     }
 
-    private void onFoul(boolean isCueBallInHand) {
+    private void onFoul(int penalty) {
         claim = "Foul.";
         int breakPoints = playerHolder.GetCurrentPlayer().GetBreak();
         if (breakPoints > 0) {
             claim += playerHolder.GetCurrentPlayer().GetName() + ", " + playerHolder.GetCurrentPlayer().GetBreak() + ".";
         }
-        if (isCueBallInHand) {
-            playerHolder.switchTurnToPotFromDArea();
-        } else {
-            playerHolder.switchTurnToPot();
-        }
-        // TODO: Handle penalty larger than 4
-        playerHolder.GetCurrentPlayer().onOpponentFoul(4);
-        claim += playerHolder.GetCurrentPlayer().GetName() + ", 4.";
+        playerHolder.switchTurnToDecide();
+        playerHolder.GetCurrentPlayer().onOpponentFoul(penalty);
+        claim += playerHolder.GetCurrentPlayer().GetName() + ", " + penalty + ".";
     }
 
-    private void onFoulAndMiss() {
+    private void onFoulAndMiss(int penalty) {
         claim = "Foul and miss.";
         int breakPoints = playerHolder.GetCurrentPlayer().GetBreak();
         if (breakPoints > 0) {
             claim += playerHolder.GetCurrentPlayer().GetName() + ", " + playerHolder.GetCurrentPlayer().GetBreak() + ".";
         }
         playerHolder.switchTurnToDecide();
-        // TODO: Handle penalty larger than 4
-        playerHolder.GetCurrentPlayer().onOpponentFoul(4);
-        claim += playerHolder.GetCurrentPlayer().GetName() + ", 4.";
+        playerHolder.GetCurrentPlayer().onOpponentFoul(penalty);
+        claim += playerHolder.GetCurrentPlayer().GetName() + ", " + penalty + ".";
     }
 
     private void onSucceedPot(int point) {
@@ -76,11 +70,9 @@ public class Referee {
         if (shotResult.IsFoul()) {
             // 4.1 claim foul
             if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
-                onFoulAndMiss();
-            } else if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
-                onFoul(true);
-            } else{
-                onFoul(false);
+                onFoulAndMiss(shotResult.GetPenalty());
+            } else {
+                onFoul(shotResult.GetPenalty());
             }
 
             // 4.2 claim free ball
@@ -101,16 +93,18 @@ public class Referee {
         }
     }
 
-    public void onWin() {
-        // TODO: determine the frame winner
-        playerHolder.GetCurrentPlayer().onWin();
-        claim = playerHolder.GetCurrentPlayer().GetName() + " won the frame";
-        if (playerHolder.GetCurrentPlayer().GetFrameWon() > (frameNum / 2)) {
+    public void onFrameEnd() {
+        claim = playerHolder.GetWinner().GetName() + " won the frame";
+        if (playerHolder.GetWinner().GetFrameWon() > (frameNum / 2)) {
             claim += " and match.";
         } else {
             claim += ".";
         }
         currentFrame++;
+    }
+
+    public int GetCurrentFrame() {
+        return currentFrame;
     }
 
     public void draw(@NonNull Canvas canvas) {

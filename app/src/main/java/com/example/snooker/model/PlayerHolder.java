@@ -1,8 +1,14 @@
 package com.example.snooker.model;
 
+import static com.example.snooker.GameView.GetScale;
+
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 
 import androidx.annotation.NonNull;
+
+import com.example.snooker.GameView;
 
 import java.util.Set;
 
@@ -50,5 +56,26 @@ public class PlayerHolder {
     public void draw(@NonNull Canvas canvas, final Set<Ball> allBalls, final Table table) {
         leftPlayer.draw(canvas, allBalls, table);
         rightPlayer.draw(canvas, allBalls, table);
+        Paint textPaint = new Paint();
+        textPaint.setColor(Color.BLACK);
+        textPaint.setTextSize(50);
+        textPaint.setStyle(Paint.Style.FILL);
+        float x = currentPlayer == leftPlayer ? 10 : Table.WIDTH * GameView.GetScale() - 30;
+        canvas.drawText("*", x, Table.LENGTH * GetScale() + 60, textPaint);
+    }
+
+    public int GetAhead() {
+        return Math.abs(leftPlayer.GetPoints() - rightPlayer.GetPoints());
+    }
+
+    public final Player GetWinner() {
+        Player winner = leftPlayer.GetPoints() > rightPlayer.GetPoints() ? leftPlayer : rightPlayer;
+        leftPlayer.onFrameOver();
+        rightPlayer.onFrameOver();
+        return winner;
+    }
+
+    public void SetCurrentPlayer(boolean isLeft) {
+        currentPlayer = isLeft ? leftPlayer : rightPlayer;
     }
 }

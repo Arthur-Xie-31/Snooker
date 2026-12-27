@@ -14,10 +14,7 @@ public class ShotResult {
 
     private int states = 0;
     private int shotScore = 0;
-
-    public ShotResult(int score) {
-        shotScore = score;
-    }
+    private int penalty = 0;
 
     public ShotResult() {}
 
@@ -41,5 +38,16 @@ public class ShotResult {
 
     public int GetShotScore() {
         return shotScore;
+    }
+
+    public void AddPenalty(int penalty) {
+        penalty = Math.max(penalty, 4);
+        if (penalty > this.penalty) {
+            this.penalty = penalty;
+        }
+    }
+
+    public int GetPenalty() {
+        return penalty;
     }
 }

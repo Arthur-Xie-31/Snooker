@@ -25,8 +25,9 @@ import java.util.TreeSet;
 
 public class GameController {
     // Callback used to ask the player whether to retake a foul-and-miss shot.
-    public interface FoulAndMissListener {
-        void onRetakeDecisionRequired(boolean isFreeBall, boolean isCueBallFoul);
+    public interface FoulListener {
+        void onDecisionRequired(boolean isFoulAndMiss, boolean isFreeBall,
+                                boolean isCueBallInHand, boolean isSnookersRequired);
     }
 
     private final GameView gameView;
@@ -52,9 +53,10 @@ public class GameController {
     private boolean isTargetRed = true;
     private boolean isCleanColor = false;
     private RedBall firstHitBall = null;
-    private FoulAndMissListener foulAndMissListener;
+    private FoulListener foulListener;
     private final Set<RedBall> touchingBalls = new HashSet<>();
     private boolean isFreeBall = false;
+    private boolean isSnookerRequired = false;
 
     GameController(GameView gameView) {
         this.gameView = gameView;
@@ -129,8 +131,8 @@ public class GameController {
         referee.onFrameStart();
     }
 
-    public void SetFoulAndMissListener(FoulAndMissListener listener) {
-        this.foulAndMissListener = listener;
+    public void SetFoulListener(FoulListener listener) {
+        this.foulListener = listener;
     }
 
     public void updatePhysics(float deltaTime) {
@@ -139,6 +141,7 @@ public class GameController {
     }
 
     private void RestartGame() {
+        // 1. Take all the balls out of pockets
         for (Ball ball: pottedBalls) {
             if (ball instanceof ColorBall) {
                 colorBalls.add((ColorBall) ball);
@@ -149,10 +152,13 @@ public class GameController {
         allRemainingBalls.addAll(pottedBalls);
         pottedBalls.clear();
 
+        // 2. Put all the balls to default places
         for (Ball ball : allRemainingBalls) {
             ball.ResetToDefaultPlace();
         }
 
+        // 3. Determine who to break;
+        playerHolder.SetCurrentPlayer((referee.GetCurrentFrame() % 2) > 0);
         referee.onFrameStart();
     }
 
@@ -185,7 +191,7 @@ public class GameController {
                     playerHolder.GetCurrentPlayer().decideCue();
                 }
                 return true;
-            case WON:
+            case FRAME_OVER:
                 // User tap the screen to kick off a new game
                 if (isTouchFinished) {
                     RestartGame();
@@ -257,13 +263,14 @@ public class GameController {
         // 4. Referee to claim pot result
         referee.ClaimPot(shotResult);
 
-        // TODO: When there are 2 players, A can also force B to continue even if it's just a FOUL
-        // 5. Ask player to decide when foul and miss
-        if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
-            if (foulAndMissListener != null) {
-                foulAndMissListener.onRetakeDecisionRequired(
+        // 5. Ask player to decide when foul
+        if (shotResult.IsFoul()) {
+            if (foulListener != null) {
+                foulListener.onDecisionRequired(
+                        shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS),
                         shotResult.HasState(ShotResult.ShotState.FREE_BALL),
-                        shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL));
+                        shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL),
+                        isSnookerRequired);
                 // return early to avoid updating snapshot and modifying targets
                 return;
             }
@@ -272,9 +279,18 @@ public class GameController {
         // 6. update the snapshot for future potential retake
         updateSnapshot();
 
-        // 7. Check if won the frame
+        // 7.1 Calculate the ahead and remain, check if snookers required
+        int remain;
+        if (redBalls.isEmpty()) {
+            remain = (7 + colorBalls.first().GetScore()) * colorBalls.size() / 2;
+        } else {
+            remain = (redBalls.size() * 8) + 27;
+        }
+        int ahead = playerHolder.GetAhead();
+        isSnookerRequired = ahead > remain;
+        // 7.2 Check if frame is over
         if (redBalls.isEmpty() && colorBalls.isEmpty()) {
-            referee.onWin();
+            referee.onFrameEnd();
             return;
         }
 
@@ -300,6 +316,7 @@ public class GameController {
         // 1. Check touching ball foul
         if ((firstHitBall != null) && (touchingBalls.contains(firstHitBall))) {
             shotResult.AddState(ShotResult.ShotState.FOUL);
+            shotResult.AddPenalty(firstHitBall.GetScore());
         }
 
         // 2. Check foul and miss
@@ -312,6 +329,7 @@ public class GameController {
         }
         if ((firstHitBall == null) || (!targetBalls.contains(firstHitBall))) {
             shotResult.AddState(ShotResult.ShotState.FOUL_AND_MISS);
+            shotResult.AddPenalty(firstHitBall == null ? 4 : firstHitBall.GetScore());
         }
 
         // 3. Check all the potted balls and collect score first
@@ -321,12 +339,14 @@ public class GameController {
                 // 1.1 Cue ball fall, foul and replace cue ball to D area;
                 if (ball instanceof CueBall) {
                     shotResult.AddState(ShotResult.ShotState.CUE_BALL_FOUL);
+                    shotResult.AddPenalty(firstHitBall == null ? 4 : firstHitBall.GetScore());
                     cueBall.ResetToDefaultPlace();
                 } else if (ball instanceof RedBall) {
                     RedBall pottedBall = (RedBall) ball;
                     if (!targetBalls.contains(pottedBall) || (!isTargetRed && (firstHitBall != pottedBall))) {
                         // 1.2 color ball fall when target red ball, or red ball fall when target color ball
                         shotResult.AddState(ShotResult.ShotState.FOUL);
+                        shotResult.AddPenalty(pottedBall.GetScore());
                     } else {
                         // 1.3 Valid goal
                         shotResult.AddScore(isFreeBall ? freeBallPoint : pottedBall.GetScore());
@@ -447,6 +467,8 @@ public class GameController {
      */
     public void ContinuePot(boolean isViolator, boolean isCueBallInHand, boolean withFreeBall) {
         if (playerHolder.GetCurrentPlayer().getState() == Player.PlayerState.DECIDING) {
+            // TODO: There is a bug that if Player A foul when potting color balls,
+            //  and Player B selected to self continue, Player B should target red but actually no.
             updateSnapshot();
             isFreeBall = withFreeBall;
             if (redBalls.isEmpty()) {

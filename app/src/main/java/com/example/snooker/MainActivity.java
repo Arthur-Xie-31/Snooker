@@ -30,8 +30,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         gameView = findViewById(R.id.gameView);
         gameController = new GameController(gameView);
-        // Ask the player whether to retake a foul-and-miss shot
-        gameController.SetFoulAndMissListener(this::showFoulAndMissDialog);
+        // Ask the player whether to decide when their opponent foul
+        gameController.SetFoulListener(this::showFoulDialog);
         // set controller to touch event
         gameView.setOnTouchListener((v, event) -> {
             // Convert screen coordinates to world coordinates
@@ -78,15 +78,19 @@ public class MainActivity extends AppCompatActivity {
         gameLoopHandler.removeCallbacksAndMessages(null);
     }
 
-    private void showFoulAndMissDialog(boolean isFreeBall, boolean isCueBallFoul) {
+    private void showFoulDialog(boolean isFoulAndMiss, boolean isFreeBall,
+                                boolean isCueBallInHand, boolean isSnookersRequired) {
         if (isFinishing() || isDestroyed()) return;
 
         List<CharSequence> options = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
 
-        options.add("Force Retake from original position");
-        actions.add(() -> gameController.RetakeShot());
-        if (!isCueBallFoul) {
+        if (isFoulAndMiss && !isSnookersRequired) {
+            options.add("Force Retake from original position");
+            actions.add(() -> gameController.RetakeShot());
+        }
+
+        if (!isCueBallInHand) {
             options.add("Force opponent to continue potting");
             actions.add(() -> gameController.ContinuePot(true, false, false));
             options.add("Self to continue potting");
@@ -97,8 +101,9 @@ public class MainActivity extends AppCompatActivity {
             options.add("Self to continue potting from D-area");
             actions.add(() -> gameController.ContinuePot(true, true, false));
         }
+
         if (isFreeBall) {
-            if (isCueBallFoul) {
+            if (isCueBallInHand) {
                 options.add("Self to continue potting from D-area with free ball");
                 actions.add(() -> gameController.ContinuePot(false, true, true));
             } else {
