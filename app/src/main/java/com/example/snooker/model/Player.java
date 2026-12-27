@@ -36,6 +36,8 @@ public class Player {
     private int score = 0;
     private int breakScore = 0;
     private int highestBreak = 0;
+    // Weather is home player or guest player
+    private final boolean isHomePlayer;
 
     public enum PlayerState {
         PLACING_CUE_BALL,    // Player place the cue ball in D-area
@@ -44,6 +46,7 @@ public class Player {
         CUEING,              // Player cueing, UI do nothing
         MOVING,              // Ball is moving, player do nothing
         DECIDING,            // Player making decisions on pop-up window
+        OFF_TABLE,
         WON                  // Frame over, player touch anywhere to start new frame
     }
     private PlayerState currentState = PlayerState.PLACING_CUE_BALL;
@@ -58,8 +61,9 @@ public class Player {
     private Vec2 cueVelocity = new Vec2();
     private Vec2 cueBallPosition;
 
-    public Player(String name, World world, Vec2 defaultCueBallPosition) {
+    public Player(String name, World world, Vec2 defaultCueBallPosition, boolean isHomePlayer) {
         this.name = name;
+        this.isHomePlayer = isHomePlayer;
         this.cueBallPosition = defaultCueBallPosition;
 
         // Cue paint
@@ -165,22 +169,25 @@ public class Player {
         cueTip.setAngularVelocity(0);
     }
 
-    public void onFoul(boolean isCueBallFoul) {
+    public void onBreakStart() {
+        currentState = PlayerState.AIMING;
+    }
+
+    public void onBreakOver() {
         updateHighestBreak();
-        if (isCueBallFoul) {
-            onPlacingCueBallInDArea();
-        } else {
-            currentState = PlayerState.AIMING;
-        }
+        currentState = PlayerState.OFF_TABLE;
+    }
+
+    public void onDecide() {
+        currentState = PlayerState.DECIDING;
+    }
+
+    public void onOpponentFoul(int penalty) {
+        score += penalty;
     }
 
     public void onPlacingCueBallInDArea() {
         currentState = PlayerState.PLACING_CUE_BALL;
-    }
-
-    public void onFoulAndMiss() {
-        updateHighestBreak();
-        currentState = PlayerState.DECIDING;
     }
 
     public int AddBreak(int point) {
@@ -188,11 +195,6 @@ public class Player {
         score += point;
         currentState = PlayerState.AIMING;
         return breakScore;
-    }
-
-    public void onNoBallPotted() {
-        updateHighestBreak();
-        currentState = PlayerState.AIMING;
     }
 
     public void onWin() {
@@ -228,18 +230,18 @@ public class Player {
             case MOVING:
                 currentState = PlayerState.AIMING;
                 break;
-            case DECIDING:
-                currentState = PlayerState.AIMING;
-                break;
             case WON:
-                currentState = PlayerState.PLACING_CUE_BALL;
+                currentState = PlayerState.OFF_TABLE;
                 break;
             default:
+                currentState = PlayerState.AIMING;
         }
     }
 
     public void draw(@NonNull Canvas canvas, final Set<Ball> allBalls, final Table table) {
-        if ((currentState != PlayerState.MOVING) && (currentState != PlayerState.PLACING_CUE_BALL)) {
+        if ((currentState != PlayerState.MOVING) &&
+                (currentState != PlayerState.PLACING_CUE_BALL) &&
+                (currentState != PlayerState.OFF_TABLE)) {
             drawCue(canvas, allBalls, table);
         }
         printScore(canvas);
@@ -336,7 +338,10 @@ public class Player {
         textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
-        String text = name + ", break: " + breakScore + ", score: " + score + ", frame: " + frame + ".";
-        canvas.drawText(text, 40, Table.LENGTH * GetScale() + 60, textPaint);
+        // String text = name + ", break: " + breakScore + ", score: " + score + ", frame: " + frame + ".";
+        String text = isHomePlayer ? (name + "      " + score + " , " + frame)
+                : (frame + " , " + score + "     " + name);
+        float x = isHomePlayer ? 40 : (Table.WIDTH * GetScale() / 2 + 100);
+        canvas.drawText(text, x, Table.LENGTH * GetScale() + 60, textPaint);
     }
 }

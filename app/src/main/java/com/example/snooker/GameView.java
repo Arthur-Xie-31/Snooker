@@ -66,7 +66,7 @@ public class GameView extends View {
         }
 
         // 3. Draw player with their cue, aiming line and scores
-        player.GetCurrentPlayer().draw(canvas, balls, table);
+        player.draw(canvas, balls, table);
 
         // 4. Draw referee with their claims
         referee.draw(canvas);

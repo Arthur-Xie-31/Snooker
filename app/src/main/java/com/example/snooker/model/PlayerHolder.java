@@ -1,6 +1,10 @@
 package com.example.snooker.model;
 
+import android.graphics.Canvas;
+
 import androidx.annotation.NonNull;
+
+import java.util.Set;
 
 public class PlayerHolder {
     @NonNull
@@ -15,7 +19,8 @@ public class PlayerHolder {
         currentPlayer = leftPlayer;
     }
 
-    public void switchTurn() {
+    private void switchTurn() {
+        currentPlayer.onBreakOver();
         if (currentPlayer == leftPlayer) {
             currentPlayer = rightPlayer;
         } else {
@@ -23,7 +28,27 @@ public class PlayerHolder {
         }
     }
 
+    public void switchTurnToPot() {
+        switchTurn();
+        currentPlayer.onBreakStart();
+    }
+
+    public void switchTurnToDecide() {
+        switchTurn();
+        currentPlayer.onDecide();
+    }
+
+    public void switchTurnToPotFromDArea() {
+        switchTurn();
+        currentPlayer.onPlacingCueBallInDArea();
+    }
+
     public Player GetCurrentPlayer() {
         return currentPlayer;
+    }
+
+    public void draw(@NonNull Canvas canvas, final Set<Ball> allBalls, final Table table) {
+        leftPlayer.draw(canvas, allBalls, table);
+        rightPlayer.draw(canvas, allBalls, table);
     }
 }

@@ -88,8 +88,8 @@ public class GameController {
         targetBalls = new HashSet<>(redBalls);
 
         // 3. Create players and referee
-        playerHolder = new PlayerHolder(new Player("Mark Selby", world, cueBall.GetPosition()),
-                new Player("dummy", world, cueBall.GetPosition()));
+        playerHolder = new PlayerHolder(new Player("Mark Selby", world, cueBall.GetPosition(), true),
+                new Player("Ding Junhui", world, cueBall.GetPosition(), false));
         referee = new Referee(3, playerHolder);
 
         // 4. Set GameModel for GameView to draw
@@ -254,34 +254,8 @@ public class GameController {
         CheckFreeBall(shotResult, nextTargetBalls, isNextCleanColor,
                 shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL));
 
-        // TODO: Refactor the whole step 4 into Referee.java
-        // 4. Claim pot result
-        if (shotResult.IsFoul()) {
-            // 4.1 claim foul
-            if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
-                referee.onFoulAndMiss();
-            } else if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
-                referee.onFoul(true);
-            } else{
-                referee.onFoul(false);
-            }
-
-            // 4.2 claim free ball
-            if (shotResult.HasState(ShotResult.ShotState.FREE_BALL)) {
-                referee.onFreeBall();
-            }
-        } else {
-            // 4.3 claim valid pot
-            if (shotResult.GetShotScore() > 0) {
-                referee.onSucceedPot(shotResult.GetShotScore());
-            } else {
-                referee.onFailedPot();
-            }
-        }
-        // 4.4 claim touching ball
-        if (shotResult.HasState(ShotResult.ShotState.TOUCHING_BALL)) {
-            referee.onTouchingBall();
-        }
+        // 4. Referee to claim pot result
+        referee.ClaimPot(shotResult);
 
         // TODO: When there are 2 players, A can also force B to continue even if it's just a FOUL
         // 5. Ask player to decide when foul and miss
@@ -461,16 +435,17 @@ public class GameController {
             pottedBalls.removeAll(pottedBallsNeedToBePutBack);
             isFreeBall = false;
 
-            playerHolder.GetCurrentPlayer().onActionFinish();
+            playerHolder.switchTurnToPot();
         }
     }
 
     /** User selected continue to pot from UI
      *
-     * @param isCueInHand Weather need to replace cue ball in D-area prior to pot or not
+     * @param isViolator Weather is violator to continue pot or his opponent to continue pot
+     * @param isCueBallInHand Weather need to replace cue ball in D-area prior to pot or not
      * @param withFreeBall Weather pot free ball or not
      */
-    public void ContinuePot(boolean isCueInHand, boolean withFreeBall) {
+    public void ContinuePot(boolean isViolator, boolean isCueBallInHand, boolean withFreeBall) {
         if (playerHolder.GetCurrentPlayer().getState() == Player.PlayerState.DECIDING) {
             updateSnapshot();
             isFreeBall = withFreeBall;
@@ -480,10 +455,20 @@ public class GameController {
             } else {
                 isTargetRed = true;
             }
-            if (isCueInHand) {
-                playerHolder.GetCurrentPlayer().onPlacingCueBallInDArea();
+
+            // Update player state
+            if (isViolator) {
+                if (isCueBallInHand) {
+                    playerHolder.switchTurnToPotFromDArea();
+                } else {
+                    playerHolder.switchTurnToPot();
+                }
             } else {
-                playerHolder.GetCurrentPlayer().onActionFinish();
+                if (isCueBallInHand) {
+                    playerHolder.GetCurrentPlayer().onPlacingCueBallInDArea();
+                } else {
+                    playerHolder.GetCurrentPlayer().onActionFinish();
+                }
             }
         }
     }

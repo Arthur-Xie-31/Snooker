@@ -8,6 +8,8 @@ import android.graphics.Paint;
 
 import androidx.annotation.NonNull;
 
+import com.example.snooker.util.ShotResult;
+
 public class Referee {
     private String claim = "";
     @NonNull
@@ -25,34 +27,82 @@ public class Referee {
         playerHolder.GetCurrentPlayer().onPlacingCueBallInDArea();
     }
 
-    public void onFoul(boolean isCueBallInHand) {
+    private void onFoul(boolean isCueBallInHand) {
         claim = "Foul.";
-        playerHolder.GetCurrentPlayer().onFoul(isCueBallInHand);
+        int breakPoints = playerHolder.GetCurrentPlayer().GetBreak();
+        if (breakPoints > 0) {
+            claim += playerHolder.GetCurrentPlayer().GetName() + ", " + playerHolder.GetCurrentPlayer().GetBreak() + ".";
+        }
+        if (isCueBallInHand) {
+            playerHolder.switchTurnToPotFromDArea();
+        } else {
+            playerHolder.switchTurnToPot();
+        }
+        // TODO: Handle penalty larger than 4
+        playerHolder.GetCurrentPlayer().onOpponentFoul(4);
+        claim += playerHolder.GetCurrentPlayer().GetName() + ", 4.";
     }
 
-    public void onFoulAndMiss() {
+    private void onFoulAndMiss() {
         claim = "Foul and miss.";
-        playerHolder.GetCurrentPlayer().onFoulAndMiss();
+        int breakPoints = playerHolder.GetCurrentPlayer().GetBreak();
+        if (breakPoints > 0) {
+            claim += playerHolder.GetCurrentPlayer().GetName() + ", " + playerHolder.GetCurrentPlayer().GetBreak() + ".";
+        }
+        playerHolder.switchTurnToDecide();
+        // TODO: Handle penalty larger than 4
+        playerHolder.GetCurrentPlayer().onOpponentFoul(4);
+        claim += playerHolder.GetCurrentPlayer().GetName() + ", 4.";
     }
 
-    public void onSucceedPot(int point) {
+    private void onSucceedPot(int point) {
         claim = playerHolder.GetCurrentPlayer().AddBreak(point) + ".";
     }
 
-    public void onFailedPot() {
+    private void onFailedPot() {
         claim = playerHolder.GetCurrentPlayer().GetName() + ", " + playerHolder.GetCurrentPlayer().GetBreak() + ".";
-        playerHolder.GetCurrentPlayer().onNoBallPotted();
+        playerHolder.switchTurnToPot();
     }
 
-    public void onTouchingBall() {
+    private void onTouchingBall() {
         claim += " Touching ball.";
     }
 
-    public void onFreeBall() {
+    private void onFreeBall() {
         claim += " Free ball.";
+    }
+    
+    public void ClaimPot(ShotResult shotResult) {
+        if (shotResult.IsFoul()) {
+            // 4.1 claim foul
+            if (shotResult.HasState(ShotResult.ShotState.FOUL_AND_MISS)) {
+                onFoulAndMiss();
+            } else if (shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL)) {
+                onFoul(true);
+            } else{
+                onFoul(false);
+            }
+
+            // 4.2 claim free ball
+            if (shotResult.HasState(ShotResult.ShotState.FREE_BALL)) {
+                onFreeBall();
+            }
+        } else {
+            // 4.3 claim valid pot
+            if (shotResult.GetShotScore() > 0) {
+                onSucceedPot(shotResult.GetShotScore());
+            } else {
+                onFailedPot();
+            }
+        }
+        // 4.4 claim touching ball
+        if (shotResult.HasState(ShotResult.ShotState.TOUCHING_BALL)) {
+            onTouchingBall();
+        }
     }
 
     public void onWin() {
+        // TODO: determine the frame winner
         playerHolder.GetCurrentPlayer().onWin();
         claim = playerHolder.GetCurrentPlayer().GetName() + " won the frame";
         if (playerHolder.GetCurrentPlayer().GetFrameWon() > (frameNum / 2)) {
@@ -68,6 +118,8 @@ public class Referee {
         textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
+        String frameText = "| (" + frameNum + ") |";
+        canvas.drawText(frameText, Table.WIDTH * GetScale() / 2 - 60, Table.LENGTH * GetScale() + 60, textPaint);
         canvas.drawText(claim, 40, Table.LENGTH * GetScale() + 160, textPaint);
     }
 }

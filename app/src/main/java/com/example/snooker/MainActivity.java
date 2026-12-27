@@ -84,22 +84,26 @@ public class MainActivity extends AppCompatActivity {
         List<CharSequence> options = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
 
-        options.add("Retake shot from original position");
+        options.add("Force Retake from original position");
         actions.add(() -> gameController.RetakeShot());
         if (!isCueBallFoul) {
-            options.add("Continue pot from current position");
-            actions.add(() -> gameController.ContinuePot(false, false));
+            options.add("Force opponent to continue potting");
+            actions.add(() -> gameController.ContinuePot(true, false, false));
+            options.add("Self to continue potting");
+            actions.add(() -> gameController.ContinuePot(false, false, false));
         } else {
-            options.add("Continue pot from D-area");
-            actions.add(() -> gameController.ContinuePot(true, false));
+            options.add("Force opponent to continue potting from D-area");
+            actions.add(() -> gameController.ContinuePot(true, true, false));
+            options.add("Self to continue potting from D-area");
+            actions.add(() -> gameController.ContinuePot(true, true, false));
         }
         if (isFreeBall) {
             if (isCueBallFoul) {
-                options.add("Continue pot from D-area with free ball");
-                actions.add(() -> gameController.ContinuePot(true, true));
+                options.add("Self to continue potting from D-area with free ball");
+                actions.add(() -> gameController.ContinuePot(false, true, true));
             } else {
-                options.add("Continue pot from current position with free ball");
-                actions.add(() -> gameController.ContinuePot(false, true));
+                options.add("Self to continue potting with free ball");
+                actions.add(() -> gameController.ContinuePot(false, false, true));
             }
         }
 
