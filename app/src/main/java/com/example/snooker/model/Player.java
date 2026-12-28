@@ -20,6 +20,7 @@ import org.jbox2d.dynamics.BodyType;
 import org.jbox2d.dynamics.FixtureDef;
 import org.jbox2d.dynamics.World;
 
+import java.util.Objects;
 import java.util.Set;
 
 // This class include aiming line, cue and cue power indicator
@@ -47,6 +48,7 @@ public class Player {
         MOVING,              // Ball is moving, player do nothing
         DECIDING,            // Player making decisions on pop-up window
         OFF_TABLE,           // Player off the table - opponent is playing
+        // TODO: Retire FRAME_OVER state, combine with OFF_TABLE
         FRAME_OVER           // Frame over, player touch anywhere to start new frame
     }
     private PlayerState currentState = PlayerState.PLACING_CUE_BALL;
@@ -91,6 +93,9 @@ public class Player {
 
         cueTip = world.createBody(cueTipDef);
         cueTip.createFixture(cueTipFixture);
+
+        // Test code
+        if (Objects.equals(name, "Mark Selby")) score = 146;
     }
 
     public String GetName () {
@@ -201,10 +206,10 @@ public class Player {
         return breakScore;
     }
 
-    public void onFrameOver() {
+    public void onFrameOver(boolean isWinner) {
         updateHighestBreak();
         score = 0;
-        frame++;
+        if (isWinner) frame++;
         currentState = PlayerState.FRAME_OVER;
     }
 
@@ -245,7 +250,8 @@ public class Player {
     public void draw(@NonNull Canvas canvas, final Set<Ball> allBalls, final Table table) {
         if ((currentState != PlayerState.MOVING) &&
                 (currentState != PlayerState.PLACING_CUE_BALL) &&
-                (currentState != PlayerState.OFF_TABLE)) {
+                (currentState != PlayerState.OFF_TABLE) &&
+                (currentState != PlayerState.FRAME_OVER)) {
             drawCue(canvas, allBalls, table);
         }
         printScore(canvas);

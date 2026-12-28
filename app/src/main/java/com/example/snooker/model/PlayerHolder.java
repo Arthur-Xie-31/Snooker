@@ -68,11 +68,21 @@ public class PlayerHolder {
         return Math.abs(leftPlayer.GetPoints() - rightPlayer.GetPoints());
     }
 
-    public final Player GetWinner() {
-        Player winner = leftPlayer.GetPoints() > rightPlayer.GetPoints() ? leftPlayer : rightPlayer;
-        leftPlayer.onFrameOver();
-        rightPlayer.onFrameOver();
-        return winner;
+    public boolean isCurrentPlayerFrameLeader() {
+        if (currentPlayer == leftPlayer) {
+            return leftPlayer.GetPoints() > rightPlayer.GetPoints();
+        } else {
+            return rightPlayer.GetPoints() > leftPlayer.GetPoints();
+        }
+    }
+
+    public final Player GetFrameLeader() {
+        return leftPlayer.GetPoints() > rightPlayer.GetPoints() ? leftPlayer : rightPlayer;
+    }
+
+    public void CloseTheFrame() {
+        leftPlayer.onFrameOver(leftPlayer.GetPoints() > rightPlayer.GetPoints());
+        rightPlayer.onFrameOver(rightPlayer.GetPoints() > leftPlayer.GetPoints());
     }
 
     public void SetCurrentPlayer(boolean isLeft) {

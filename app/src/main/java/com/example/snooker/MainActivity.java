@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MotionEvent;
+import android.view.View;
+import android.widget.Button;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -17,6 +19,7 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity {
     private GameController gameController;
     private GameView gameView;
+    private Button concedeFrameButton;
 
     // Loop Controlling
     private long lastTime;
@@ -29,6 +32,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         gameView = findViewById(R.id.gameView);
+        concedeFrameButton = findViewById(R.id.concedeButton);
         gameController = new GameController(gameView);
         // Ask the player whether to decide when their opponent foul
         gameController.SetFoulListener(this::showFoulDialog);
@@ -41,6 +45,8 @@ public class MainActivity extends AppCompatActivity {
             return gameController.HandleTouchEvent(touchPoint,
                     event.getAction() == MotionEvent.ACTION_UP);
         });
+        // Set concede frame button action
+        concedeFrameButton.setOnClickListener(v -> gameController.ConcedeFrame());
         startGameLoop();
     }
 
@@ -69,6 +75,13 @@ public class MainActivity extends AppCompatActivity {
 
         // Play one step
         gameController.updatePhysics(deltaTime);
+
+        // Determine if concede frame button should be shown
+        int concedeVisibility = gameController.isCurrentPlayerAllowedToConcede()
+                ? View.VISIBLE : View.GONE;
+        if (concedeFrameButton.getVisibility() != concedeVisibility) {
+            concedeFrameButton.setVisibility(concedeVisibility);
+        }
     }
 
     @Override
@@ -99,7 +112,7 @@ public class MainActivity extends AppCompatActivity {
             options.add("Force opponent to continue potting from D-area");
             actions.add(() -> gameController.ContinuePot(true, true, false));
             options.add("Self to continue potting from D-area");
-            actions.add(() -> gameController.ContinuePot(true, true, false));
+            actions.add(() -> gameController.ContinuePot(false, true, false));
         }
 
         if (isFreeBall) {

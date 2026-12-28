@@ -94,12 +94,25 @@ public class Referee {
     }
 
     public void onFrameEnd() {
-        claim = playerHolder.GetWinner().GetName() + " won the frame";
-        if (playerHolder.GetWinner().GetFrameWon() > (frameNum / 2)) {
+        claim = playerHolder.GetFrameLeader().GetName() + " won the frame";
+        if (playerHolder.GetFrameLeader().GetFrameWon() > (frameNum / 2)) {
             claim += " and match.";
         } else {
             claim += ".";
         }
+        playerHolder.CloseTheFrame();
+        currentFrame++;
+    }
+
+    public void onFrameConceded() {
+        claim = "Frame conceded.";
+        claim += playerHolder.GetFrameLeader().GetName() + " won the frame";
+        if (playerHolder.GetFrameLeader().GetFrameWon() > (frameNum / 2)) {
+            claim += " and match.";
+        } else {
+            claim += ".";
+        }
+        playerHolder.CloseTheFrame();
         currentFrame++;
     }
 

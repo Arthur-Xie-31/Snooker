@@ -157,7 +157,14 @@ public class GameController {
             ball.ResetToDefaultPlace();
         }
 
-        // 3. Determine who to break;
+        // 3. Reset flags
+        isTargetRed = true;
+        isCleanColor = false;
+        isFreeBall = false;
+        isSnookerRequired = false;
+        touchingBalls.clear();
+
+        // 4. Determine who to break;
         playerHolder.SetCurrentPlayer((referee.GetCurrentFrame() % 2) > 0);
         referee.onFrameStart();
     }
@@ -250,12 +257,7 @@ public class GameController {
             isNextTargetRed = false;
             isNextCleanColor = true;
         }
-        Set<RedBall> nextTargetBalls;
-        if (isNextTargetRed) {
-            nextTargetBalls = redBalls;
-        } else {
-            nextTargetBalls = isNextCleanColor ? Set.of(colorBalls.first()) : colorBalls;
-        }
+        Set<RedBall> nextTargetBalls = genarateTargetBalls(isNextTargetRed, isNextCleanColor);
         // 3.2 Check free ball
         CheckFreeBall(shotResult, nextTargetBalls, isNextCleanColor,
                 shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL));
@@ -263,7 +265,23 @@ public class GameController {
         // 4. Referee to claim pot result
         referee.ClaimPot(shotResult);
 
-        // 5. Ask player to decide when foul
+        // 5.1 Calculate the ahead and remain, check if snookers required
+        int remain;
+        if (redBalls.isEmpty()) {
+            remain = (7 + colorBalls.first().GetScore()) * colorBalls.size() / 2;
+        } else {
+            remain = (redBalls.size() * 8) + 27;
+        }
+        int ahead = playerHolder.GetAhead();
+        isSnookerRequired = ahead > remain;
+        // 5.2 Check if frame is over
+        if (redBalls.isEmpty() && colorBalls.isEmpty()) {
+            // TODO: Consider a tier
+            referee.onFrameEnd();
+            return;
+        }
+
+        // 6. Ask player to decide when foul
         if (shotResult.IsFoul()) {
             if (foulListener != null) {
                 foulListener.onDecisionRequired(
@@ -276,23 +294,8 @@ public class GameController {
             }
         }
 
-        // 6. update the snapshot for future potential retake
+        // 7. update the snapshot for future potential retake
         updateSnapshot();
-
-        // 7.1 Calculate the ahead and remain, check if snookers required
-        int remain;
-        if (redBalls.isEmpty()) {
-            remain = (7 + colorBalls.first().GetScore()) * colorBalls.size() / 2;
-        } else {
-            remain = (redBalls.size() * 8) + 27;
-        }
-        int ahead = playerHolder.GetAhead();
-        isSnookerRequired = ahead > remain;
-        // 7.2 Check if frame is over
-        if (redBalls.isEmpty() && colorBalls.isEmpty()) {
-            referee.onFrameEnd();
-            return;
-        }
 
         // 8. Update targets
         targetBalls = new HashSet<>(nextTargetBalls);
@@ -467,8 +470,7 @@ public class GameController {
      */
     public void ContinuePot(boolean isViolator, boolean isCueBallInHand, boolean withFreeBall) {
         if (playerHolder.GetCurrentPlayer().getState() == Player.PlayerState.DECIDING) {
-            // TODO: There is a bug that if Player A foul when potting color balls,
-            //  and Player B selected to self continue, Player B should target red but actually no.
+            // Update flags and targetBalls as player decided.
             updateSnapshot();
             isFreeBall = withFreeBall;
             if (redBalls.isEmpty()) {
@@ -476,7 +478,9 @@ public class GameController {
                 isCleanColor = true;
             } else {
                 isTargetRed = true;
+                isCleanColor = false;
             }
+            targetBalls = genarateTargetBalls(isTargetRed, isCleanColor);
 
             // Update player state
             if (isViolator) {
@@ -495,6 +499,22 @@ public class GameController {
         }
     }
 
+    private Set<RedBall> genarateTargetBalls(boolean isTargetRed, boolean isCleanColor) {
+        Set<RedBall> result;
+
+        if (isTargetRed) {
+            result = new HashSet<>(redBalls);
+        } else if (isCleanColor) {
+            result = colorBalls.isEmpty()
+                    ? new HashSet<>()
+                    : new HashSet<>(Set.of(colorBalls.first()));
+        } else {
+            result = new HashSet<>(colorBalls);
+        }
+
+        return result;
+    }
+
     private void updateSnapshot() {
         for (Ball ball : allRemainingBalls) {
             ball.UpdateSnapshot();
@@ -502,5 +522,20 @@ public class GameController {
         for (Ball ball : pottedBalls) {
             ball.UpdateSnapshot();
         }
+    }
+
+    public boolean isCurrentPlayerAllowedToConcede() {
+        boolean isCurrentPlayerSnookersRequired =
+                isSnookerRequired && !playerHolder.isCurrentPlayerFrameLeader();
+        return isCurrentPlayerSnookersRequired &&
+                (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.OFF_TABLE) &&
+                (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.FRAME_OVER);
+    }
+
+    public void ConcedeFrame() {
+        if (!isCurrentPlayerAllowedToConcede()) {
+            return;
+        }
+        referee.onFrameConceded();
     }
 }
