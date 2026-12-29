@@ -20,7 +20,6 @@ import org.jbox2d.dynamics.BodyType;
 import org.jbox2d.dynamics.FixtureDef;
 import org.jbox2d.dynamics.World;
 
-import java.util.Objects;
 import java.util.Set;
 
 // This class include aiming line, cue and cue power indicator
@@ -91,9 +90,6 @@ public class Player {
 
         cueTip = world.createBody(cueTipDef);
         cueTip.createFixture(cueTipFixture);
-
-        // Test code
-        if (Objects.equals(name, "Mark Selby")) score = 146;
     }
 
     public String GetName () {

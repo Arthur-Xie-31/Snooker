@@ -1,6 +1,7 @@
 package com.example.snooker;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,6 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
+    public static final String EXTRA_LEFT_PLAYER_NAME = "leftPlayerName";
+    public static final String EXTRA_RIGHT_PLAYER_NAME = "rightPlayerName";
+    public static final String EXTRA_FRAME_COUNT = "totalFrames";
+
     private GameController gameController;
     private GameView gameView;
     private Button bottomRightButton;
@@ -24,6 +29,7 @@ public class MainActivity extends AppCompatActivity {
     // Loop Controlling
     private long lastTime;
     private boolean isGameRunning = true;
+    private boolean isReturningHome = false;
     private final Handler gameLoopHandler = new Handler(Looper.getMainLooper());
 
     @SuppressLint("ClickableViewAccessibility")
@@ -33,7 +39,22 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         gameView = findViewById(R.id.gameView);
         bottomRightButton = findViewById(R.id.concedeButton);
-        gameController = new GameController(gameView);
+
+        // Create game controller
+        Intent intent = getIntent();
+        String leftPlayerName = intent.getStringExtra(EXTRA_LEFT_PLAYER_NAME);
+        String rightPlayerName = intent.getStringExtra(EXTRA_RIGHT_PLAYER_NAME);
+        int totalFrames = intent.getIntExtra(EXTRA_FRAME_COUNT, 1);
+        if (leftPlayerName == null || leftPlayerName.trim().isEmpty()) {
+            leftPlayerName = "Player 1";
+        }
+        if (rightPlayerName == null || rightPlayerName.trim().isEmpty()) {
+            rightPlayerName = "Player 2";
+        }
+        if (totalFrames <= 0) {
+            totalFrames = 1;
+        }
+        gameController = new GameController(gameView, leftPlayerName, rightPlayerName, totalFrames);
 
         // Ask the player to decide when their opponent foul
         gameController.SetFoulListener(this::showFoulDialog);
@@ -50,10 +71,12 @@ public class MainActivity extends AppCompatActivity {
 
         // Set bottom-right button action
         bottomRightButton.setOnClickListener(v -> {
-            if (gameController.isCurrentFrameOver()) {
+            if (gameController.isCurrentPlayerAllowedToConcede()) {
+                gameController.ConcedeFrame();
+            } else if (gameController.isCurrentFrameOver()) {
                 gameController.StartNewFrame();
             } else {
-                gameController.ConcedeFrame();
+                returnToHome();
             }
         });
 
@@ -70,6 +93,10 @@ public class MainActivity extends AppCompatActivity {
                     break;
                 case IN_GAME:
                     bottomRightButton.setVisibility(View.GONE);
+                    break;
+                case MATCH_OVER:
+                    bottomRightButton.setText("Back to home");
+                    bottomRightButton.setVisibility(View.VISIBLE);
                     break;
             }
         });
@@ -152,5 +179,16 @@ public class MainActivity extends AppCompatActivity {
                 .setItems(options.toArray(new CharSequence[0]),
                         (dialog, which) -> actions.get(which).run())
                 .show();
+    }
+
+    private void returnToHome() {
+        if (isReturningHome) return;
+        isReturningHome = true;
+        isGameRunning = false;
+        gameLoopHandler.removeCallbacksAndMessages(null);
+        Intent intent = new Intent(this, HomeActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
     }
 }

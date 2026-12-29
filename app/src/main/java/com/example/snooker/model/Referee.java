@@ -99,13 +99,14 @@ public class Referee {
     }
 
     private void closeTheFrame() {
-        claim += playerHolder.GetFrameLeader().GetName() + " won the frame";
-        if (playerHolder.GetFrameLeader().GetFrameWon() > (frameNum / 2)) {
+        Player winner = playerHolder.GetFrameLeader();
+        playerHolder.CloseTheFrame();
+        claim += winner.GetName() + " won the frame";
+        if (IsMatchOver()) {
             claim += " and match.";
         } else {
             claim += ".";
         }
-        playerHolder.CloseTheFrame();
         currentFrame++;
     }
 
@@ -116,6 +117,10 @@ public class Referee {
 
     public int GetCurrentFrame() {
         return currentFrame;
+    }
+
+    public boolean IsMatchOver() {
+        return playerHolder.GetMatchLeader().GetFrameWon() > (frameNum / 2);
     }
 
     public void draw(@NonNull Canvas canvas) {

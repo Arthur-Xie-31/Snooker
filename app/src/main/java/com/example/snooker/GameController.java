@@ -35,7 +35,8 @@ public class GameController {
     public enum GameState {
         IN_GAME,
         ALLOW_CONCEDE_FRAME,
-        FRAME_OVER
+        FRAME_OVER,
+        MATCH_OVER
     }
 
     public interface GameStateChangeListener {
@@ -72,7 +73,7 @@ public class GameController {
     private boolean isFreeBall = false;
     private boolean isSnookerRequired = false;
 
-    GameController(GameView gameView) {
+    GameController(GameView gameView, String leftPlayerName, String rightPlayerName, int totalFrames) {
         this.gameView = gameView;
         // 0. Create physical world
         world = new World(new Vec2(0.0f, 0.0f)); // Zero gravity
@@ -104,9 +105,9 @@ public class GameController {
         targetBalls = new HashSet<>(redBalls);
 
         // 3. Create players and referee
-        playerHolder = new PlayerHolder(new Player("Mark Selby", world, cueBall.GetPosition(), true),
-                new Player("Ding Junhui", world, cueBall.GetPosition(), false));
-        referee = new Referee(3, playerHolder);
+        playerHolder = new PlayerHolder(new Player(leftPlayerName, world, cueBall.GetPosition(), true),
+                new Player(rightPlayerName, world, cueBall.GetPosition(), false));
+        referee = new Referee(totalFrames, playerHolder);
 
         // 4. Set GameModel for GameView to draw
         gameView.setGameModel(table, allRemainingBalls, playerHolder, referee);
@@ -567,16 +568,23 @@ public class GameController {
         return redBalls.isEmpty() && colorBalls.isEmpty() && (playerHolder.GetAhead() != 0);
     }
 
+    public boolean isMatchOver() {
+        return referee.IsMatchOver();
+    }
+
     public void ConcedeFrame() {
-        if (!isCurrentPlayerAllowedToConcede()) {
-            return;
+        if (isCurrentPlayerAllowedToConcede()) {
+            referee.onFrameConceded();
+            if (referee.IsMatchOver()) {
+                notifyGameStateChange();
+            } else {
+                RestartGame();
+            }
         }
-        referee.onFrameConceded();
-        RestartGame();
     }
 
     public void StartNewFrame() {
-        if (isCurrentFrameOver()) {
+        if (isCurrentFrameOver() && !referee.IsMatchOver()) {
             referee.onFrameEnd();
             RestartGame();
         }
@@ -584,7 +592,9 @@ public class GameController {
 
     private void notifyGameStateChange() {
         GameState newState = GameState.IN_GAME;
-        if (isCurrentPlayerAllowedToConcede()) {
+        if (referee.IsMatchOver()) {
+            newState = GameState.MATCH_OVER;
+        } else if (isCurrentPlayerAllowedToConcede()) {
             newState = GameState.ALLOW_CONCEDE_FRAME;
         } else if (isCurrentFrameOver()) {
             newState = GameState.FRAME_OVER;

@@ -76,6 +76,10 @@ public class PlayerHolder {
         return leftPlayer.GetPoints() > rightPlayer.GetPoints() ? leftPlayer : rightPlayer;
     }
 
+    public final Player GetMatchLeader() {
+        return leftPlayer.GetFrameWon() > rightPlayer.GetFrameWon() ? leftPlayer : rightPlayer;
+    }
+
     public void CloseTheFrame() {
         // Since we will reset frame score to 0 in Player.onFrameOver()
         // We need to compare the frame score to decide winner before calling onFrameOver()
