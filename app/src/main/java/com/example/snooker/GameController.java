@@ -244,10 +244,17 @@ public class GameController {
         // 1. Check foul and collect valid points
         ShotResult shotResult = CheckFoulAndCollectScore();
 
-        // 2. Check touching balls
+        // 2. Check if frame is over
+        if (redBalls.isEmpty() && colorBalls.isEmpty()) {
+            // TODO: Consider a tier
+            referee.onFrameEnd();
+            return;
+        }
+
+        // 3. Check touching balls
         CheckTouchingBall(shotResult);
 
-        // 3.1 Determine the next round pot target - for the free ball check
+        // 4.1 Determine the next round pot target - for the free ball check
         boolean isNextTargetRed = true;
         if (shotResult.GetShotScore() > 0) {
             isNextTargetRed = !isTargetRed;
@@ -258,14 +265,14 @@ public class GameController {
             isNextCleanColor = true;
         }
         Set<RedBall> nextTargetBalls = genarateTargetBalls(isNextTargetRed, isNextCleanColor);
-        // 3.2 Check free ball
+        // 4.2 Check free ball
         CheckFreeBall(shotResult, nextTargetBalls, isNextCleanColor,
                 shotResult.HasState(ShotResult.ShotState.CUE_BALL_FOUL));
 
-        // 4. Referee to claim pot result
+        // 5. Referee to claim pot result
         referee.ClaimPot(shotResult);
 
-        // 5.1 Calculate the ahead and remain, check if snookers required
+        // 6. Calculate the ahead and remain, check if snookers required
         int remain;
         if (redBalls.isEmpty()) {
             remain = (7 + colorBalls.first().GetScore()) * colorBalls.size() / 2;
@@ -274,14 +281,8 @@ public class GameController {
         }
         int ahead = playerHolder.GetAhead();
         isSnookerRequired = ahead > remain;
-        // 5.2 Check if frame is over
-        if (redBalls.isEmpty() && colorBalls.isEmpty()) {
-            // TODO: Consider a tier
-            referee.onFrameEnd();
-            return;
-        }
 
-        // 6. Ask player to decide when foul
+        // 7. Ask player to decide when foul
         if (shotResult.IsFoul()) {
             if (foulListener != null) {
                 foulListener.onDecisionRequired(
@@ -294,10 +295,10 @@ public class GameController {
             }
         }
 
-        // 7. update the snapshot for future potential retake
+        // 8. update the snapshot for future potential retake
         updateSnapshot();
 
-        // 8. Update targets
+        // 9. Update targets
         targetBalls = new HashSet<>(nextTargetBalls);
         isTargetRed = isNextTargetRed;
         isCleanColor = isNextCleanColor;
@@ -365,7 +366,7 @@ public class GameController {
             if (pottedBall instanceof ColorBall) {
                 ColorBall pottedColorBall = (ColorBall) pottedBall;
                 if (shotResult.IsFoul() || !isCleanColor) {
-                    pottedColorBall.Replace(allRemainingBalls);
+                    pottedColorBall.PlaceToDefaultPosition(allRemainingBalls);
                     allRemainingBalls.add(pottedColorBall);
                 } else {
                     pottedBalls.add(pottedColorBall);

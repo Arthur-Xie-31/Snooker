@@ -348,8 +348,8 @@ public class Player {
         textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
-        String text = isHomePlayer ? (score + " , " + frame) : (frame + " , " + score);
-        float x = isHomePlayer ? (Table.WIDTH * GetScale() / 2 - 200) : (Table.WIDTH * GetScale() / 2 + 90);
+        String text = "" + score;
+        float x = isHomePlayer ? (Table.WIDTH * GetScale() / 2 - 200) : (Table.WIDTH * GetScale() / 2 + 120);
         canvas.drawText(text, x, Table.LENGTH * GetScale() + 60, textPaint);
         x = isHomePlayer ? 40 : (Table.WIDTH * GetScale() - 300);
         canvas.drawText(name, x, Table.LENGTH * GetScale() + 60, textPaint);

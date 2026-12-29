@@ -50,8 +50,7 @@ public class ColorBall extends RedBall{
         }
     }
 
-    public void Replace(Set<Ball> allRemainingBalls) {
-        // TODO: Consider if the default position has been placed
+    public void PlaceToDefaultPosition(Set<Ball> allRemainingBalls) {
         // 1. Check if the default position has been occupied
         if (isPlaceable(defaultPosition, allRemainingBalls)) {
             ResetToDefaultPlace();

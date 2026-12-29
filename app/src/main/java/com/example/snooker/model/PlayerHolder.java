@@ -60,8 +60,12 @@ public class PlayerHolder {
         textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
-        float x = currentPlayer == leftPlayer ? 10 : Table.WIDTH * GameView.GetScale() - 30;
+        float x = (currentPlayer == leftPlayer ? 10 : Table.WIDTH * GameView.GetScale() - 30);
         canvas.drawText("*", x, Table.LENGTH * GetScale() + 60, textPaint);
+        String text = "| " + leftPlayer.GetFrameWon();
+        canvas.drawText(text, Table.WIDTH * GetScale() / 2 - 100, Table.LENGTH * GetScale() + 60, textPaint);
+        text = rightPlayer.GetFrameWon() + " |";
+        canvas.drawText(text, Table.WIDTH * GetScale() / 2 + 40, Table.LENGTH * GetScale() + 60, textPaint);
     }
 
     public int GetAhead() {

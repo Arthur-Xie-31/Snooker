@@ -94,7 +94,12 @@ public class Referee {
     }
 
     public void onFrameEnd() {
-        claim = playerHolder.GetFrameLeader().GetName() + " won the frame";
+        claim = playerHolder.GetCurrentPlayer().GetName() + ", " + playerHolder.GetCurrentPlayer().GetBreak() + ".";
+        closeTheFrame();
+    }
+
+    private void closeTheFrame() {
+        claim += playerHolder.GetFrameLeader().GetName() + " won the frame";
         if (playerHolder.GetFrameLeader().GetFrameWon() > (frameNum / 2)) {
             claim += " and match.";
         } else {
@@ -106,14 +111,7 @@ public class Referee {
 
     public void onFrameConceded() {
         claim = "Frame conceded.";
-        claim += playerHolder.GetFrameLeader().GetName() + " won the frame";
-        if (playerHolder.GetFrameLeader().GetFrameWon() > (frameNum / 2)) {
-            claim += " and match.";
-        } else {
-            claim += ".";
-        }
-        playerHolder.CloseTheFrame();
-        currentFrame++;
+        closeTheFrame();
     }
 
     public int GetCurrentFrame() {
@@ -125,8 +123,8 @@ public class Referee {
         textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
-        String frameText = "| (" + frameNum + ") |";
-        canvas.drawText(frameText, Table.WIDTH * GetScale() / 2 - 60, Table.LENGTH * GetScale() + 60, textPaint);
+        String frameText = "(" + frameNum + ")";
+        canvas.drawText(frameText, Table.WIDTH * GetScale() / 2 - 30, Table.LENGTH * GetScale() + 60, textPaint);
         canvas.drawText(claim, 40, Table.LENGTH * GetScale() + 160, textPaint);
     }
 }
