@@ -29,6 +29,18 @@ public class GameController {
         void onDecisionRequired(boolean isFoulAndMiss, boolean isFreeBall,
                                 boolean isCueBallInHand, boolean isSnookersRequired);
     }
+    // Be careful, do not confuse this with player's state, there are different
+    // This is to tell UI the game state - in order to show relevant buttons.
+    // While player's state is to handle screen touchings and more backend stuff.
+    public enum GameState {
+        IN_GAME,
+        ALLOW_CONCEDE_FRAME,
+        FRAME_OVER
+    }
+
+    public interface GameStateChangeListener {
+        void onGameStateChanged(GameState state);
+    }
 
     private final GameView gameView;
 
@@ -54,6 +66,8 @@ public class GameController {
     private boolean isCleanColor = false;
     private RedBall firstHitBall = null;
     private FoulListener foulListener;
+    private GameStateChangeListener gameStateChangeListener;
+    private GameState gameState = GameState.IN_GAME;
     private final Set<RedBall> touchingBalls = new HashSet<>();
     private boolean isFreeBall = false;
     private boolean isSnookerRequired = false;
@@ -135,6 +149,11 @@ public class GameController {
         this.foulListener = listener;
     }
 
+    public void SetGameStateChangeListener(GameStateChangeListener listener) {
+        this.gameStateChangeListener = listener;
+        notifyGameStateChange();
+    }
+
     public void updatePhysics(float deltaTime) {
         playOneStep(deltaTime);
         gameView.invalidate();
@@ -162,11 +181,14 @@ public class GameController {
         isCleanColor = false;
         isFreeBall = false;
         isSnookerRequired = false;
+        firstHitBall = null;
         touchingBalls.clear();
+        targetBalls = genarateTargetBalls(isTargetRed, isCleanColor);
 
         // 4. Determine who to break;
         playerHolder.SetCurrentPlayer((referee.GetCurrentFrame() % 2) > 0);
         referee.onFrameStart();
+        notifyGameStateChange();
     }
 
     public boolean HandleTouchEvent(Vec2 touchPoint, boolean isTouchFinished) {
@@ -196,12 +218,6 @@ public class GameController {
                 } else {
                     // decided aiming direction and cueing power, start to cue
                     playerHolder.GetCurrentPlayer().decideCue();
-                }
-                return true;
-            case FRAME_OVER:
-                // User tap the screen to kick off a new game
-                if (isTouchFinished) {
-                    RestartGame();
                 }
                 return true;
             default:
@@ -258,6 +274,7 @@ public class GameController {
                 isCleanColor = true;
             } else {
                 referee.onFrameEnd();
+                notifyGameStateChange();
                 return;
             }
         }
@@ -292,6 +309,7 @@ public class GameController {
         }
         int ahead = playerHolder.GetAhead();
         isSnookerRequired = ahead > remain;
+        notifyGameStateChange();
 
         // 7. Ask player to decide when foul
         if (shotResult.IsFoul()) {
@@ -471,6 +489,7 @@ public class GameController {
             isFreeBall = false;
 
             playerHolder.switchTurnToPot();
+            notifyGameStateChange();
         }
     }
 
@@ -508,6 +527,7 @@ public class GameController {
                     playerHolder.GetCurrentPlayer().onActionFinish();
                 }
             }
+            notifyGameStateChange();
         }
     }
 
@@ -540,8 +560,11 @@ public class GameController {
         boolean isCurrentPlayerSnookersRequired = isSnookerRequired &&
                 (playerHolder.GetCurrentPlayer() != playerHolder.GetFrameLeader());
         return isCurrentPlayerSnookersRequired &&
-                (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.OFF_TABLE) &&
-                (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.FRAME_OVER);
+                (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.OFF_TABLE);
+    }
+
+    public boolean isCurrentFrameOver() {
+        return redBalls.isEmpty() && colorBalls.isEmpty() && (playerHolder.GetAhead() != 0);
     }
 
     public void ConcedeFrame() {
@@ -549,5 +572,29 @@ public class GameController {
             return;
         }
         referee.onFrameConceded();
+        RestartGame();
+    }
+
+    public void StartNewFrame() {
+        if (isCurrentFrameOver()) {
+            referee.onFrameEnd();
+            RestartGame();
+        }
+    }
+
+    private void notifyGameStateChange() {
+        GameState newState = GameState.IN_GAME;
+        if (isCurrentPlayerAllowedToConcede()) {
+            newState = GameState.ALLOW_CONCEDE_FRAME;
+        } else if (isCurrentFrameOver()) {
+            newState = GameState.FRAME_OVER;
+        }
+
+        if (newState != gameState) {
+            gameState = newState;
+            if (gameStateChangeListener != null) {
+                gameStateChangeListener.onGameStateChanged(newState);
+            }
+        }
     }
 }

@@ -47,9 +47,7 @@ public class Player {
         CUEING,              // Player cueing, UI do nothing
         MOVING,              // Ball is moving, player do nothing
         DECIDING,            // Player making decisions on pop-up window
-        OFF_TABLE,           // Player off the table - opponent is playing
-        // TODO: Retire FRAME_OVER state, combine with OFF_TABLE
-        FRAME_OVER           // Frame over, player touch anywhere to start new frame
+        OFF_TABLE,           // Player off the table - opponent is playing or frame is over
     }
     private PlayerState currentState = PlayerState.PLACING_CUE_BALL;
 
@@ -212,7 +210,7 @@ public class Player {
         if (isWinner) {
             frame++;
         }
-        currentState = PlayerState.FRAME_OVER;
+        currentState = PlayerState.OFF_TABLE;
     }
 
     private void updateHighestBreak() {
@@ -241,9 +239,6 @@ public class Player {
             case MOVING:
                 currentState = PlayerState.AIMING;
                 break;
-            case FRAME_OVER:
-                currentState = PlayerState.OFF_TABLE;
-                break;
             default:
                 currentState = PlayerState.AIMING;
         }
@@ -252,8 +247,7 @@ public class Player {
     public void draw(@NonNull Canvas canvas, final Set<Ball> allBalls, final Table table) {
         if ((currentState != PlayerState.MOVING) &&
                 (currentState != PlayerState.PLACING_CUE_BALL) &&
-                (currentState != PlayerState.OFF_TABLE) &&
-                (currentState != PlayerState.FRAME_OVER)) {
+                (currentState != PlayerState.OFF_TABLE)) {
             drawCue(canvas, allBalls, table);
         }
         printScore(canvas);

@@ -19,7 +19,7 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity {
     private GameController gameController;
     private GameView gameView;
-    private Button concedeFrameButton;
+    private Button bottomRightButton;
 
     // Loop Controlling
     private long lastTime;
@@ -32,11 +32,13 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         gameView = findViewById(R.id.gameView);
-        concedeFrameButton = findViewById(R.id.concedeButton);
+        bottomRightButton = findViewById(R.id.concedeButton);
         gameController = new GameController(gameView);
-        // Ask the player whether to decide when their opponent foul
+
+        // Ask the player to decide when their opponent foul
         gameController.SetFoulListener(this::showFoulDialog);
-        // set controller to touch event
+
+        // set handler for screen touch event
         gameView.setOnTouchListener((v, event) -> {
             // Convert screen coordinates to world coordinates
             float worldX = event.getX() / GameView.GetScale();
@@ -45,8 +47,33 @@ public class MainActivity extends AppCompatActivity {
             return gameController.HandleTouchEvent(touchPoint,
                     event.getAction() == MotionEvent.ACTION_UP);
         });
-        // Set concede frame button action
-        concedeFrameButton.setOnClickListener(v -> gameController.ConcedeFrame());
+
+        // Set bottom-right button action
+        bottomRightButton.setOnClickListener(v -> {
+            if (gameController.isCurrentFrameOver()) {
+                gameController.StartNewFrame();
+            } else {
+                gameController.ConcedeFrame();
+            }
+        });
+
+        // Only show bottom-right button under specific circumstances
+        gameController.SetGameStateChangeListener(state -> {
+            switch (state) {
+                case FRAME_OVER:
+                    bottomRightButton.setText("Next frame");
+                    bottomRightButton.setVisibility(View.VISIBLE);
+                    break;
+                case ALLOW_CONCEDE_FRAME:
+                    bottomRightButton.setText("Concede frame");
+                    bottomRightButton.setVisibility(View.VISIBLE);
+                    break;
+                case IN_GAME:
+                    bottomRightButton.setVisibility(View.GONE);
+                    break;
+            }
+        });
+
         startGameLoop();
     }
 
@@ -75,13 +102,6 @@ public class MainActivity extends AppCompatActivity {
 
         // Play one step
         gameController.updatePhysics(deltaTime);
-
-        // Determine if concede frame button should be shown
-        int concedeVisibility = gameController.isCurrentPlayerAllowedToConcede()
-                ? View.VISIBLE : View.GONE;
-        if (concedeFrameButton.getVisibility() != concedeVisibility) {
-            concedeFrameButton.setVisibility(concedeVisibility);
-        }
     }
 
     @Override
