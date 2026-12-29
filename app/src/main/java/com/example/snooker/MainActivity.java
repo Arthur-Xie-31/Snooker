@@ -71,12 +71,12 @@ public class MainActivity extends AppCompatActivity {
 
         // Set bottom-right button action
         bottomRightButton.setOnClickListener(v -> {
-            if (gameController.isCurrentPlayerAllowedToConcede()) {
+            if (gameController.isMatchOver()) {
+                returnToHome();
+            } else if (gameController.isCurrentPlayerAllowedToConcede()) {
                 gameController.ConcedeFrame();
             } else if (gameController.isCurrentFrameOver()) {
                 gameController.StartNewFrame();
-            } else if (gameController.isMatchOver()) {
-                returnToHome();
             }
         });
 

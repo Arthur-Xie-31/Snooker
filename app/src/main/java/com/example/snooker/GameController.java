@@ -580,7 +580,7 @@ public class GameController {
     }
 
     public boolean isCurrentFrameOver() {
-        return redBalls.isEmpty() && colorBalls.isEmpty() && (playerHolder.GetAhead() != 0);
+        return redBalls.isEmpty() && colorBalls.isEmpty();
     }
 
     public boolean isMatchOver() {
