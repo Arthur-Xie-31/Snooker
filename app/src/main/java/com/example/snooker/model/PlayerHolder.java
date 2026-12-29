@@ -72,14 +72,6 @@ public class PlayerHolder {
         return Math.abs(leftPlayer.GetPoints() - rightPlayer.GetPoints());
     }
 
-    public boolean isCurrentPlayerFrameLeader() {
-        if (currentPlayer == leftPlayer) {
-            return leftPlayer.GetPoints() > rightPlayer.GetPoints();
-        } else {
-            return rightPlayer.GetPoints() > leftPlayer.GetPoints();
-        }
-    }
-
     public final Player GetFrameLeader() {
         return leftPlayer.GetPoints() > rightPlayer.GetPoints() ? leftPlayer : rightPlayer;
     }

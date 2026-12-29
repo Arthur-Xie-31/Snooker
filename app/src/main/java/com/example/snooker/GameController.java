@@ -241,14 +241,25 @@ public class GameController {
     }
 
     private void checkAndClaimPotResult() {
+        // 0. cache the black ball for in case of tie.
+        ColorBall blackBall = (ColorBall) colorBalls.last();
+
         // 1. Check foul and collect valid points
         ShotResult shotResult = CheckFoulAndCollectScore();
 
         // 2. Check if frame is over
         if (redBalls.isEmpty() && colorBalls.isEmpty()) {
-            // TODO: Consider a tier
-            referee.onFrameEnd();
-            return;
+            if (playerHolder.GetAhead() == 0) {
+                // Frame tie, shootout black ball to decide winner
+                blackBall.PlaceToDefaultPosition(allRemainingBalls);
+                allRemainingBalls.add(blackBall);
+                colorBalls.add(blackBall);
+                isTargetRed = false;
+                isCleanColor = true;
+            } else {
+                referee.onFrameEnd();
+                return;
+            }
         }
 
         // 3. Check touching balls
@@ -526,8 +537,8 @@ public class GameController {
     }
 
     public boolean isCurrentPlayerAllowedToConcede() {
-        boolean isCurrentPlayerSnookersRequired =
-                isSnookerRequired && !playerHolder.isCurrentPlayerFrameLeader();
+        boolean isCurrentPlayerSnookersRequired = isSnookerRequired &&
+                (playerHolder.GetCurrentPlayer() != playerHolder.GetFrameLeader());
         return isCurrentPlayerSnookersRequired &&
                 (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.OFF_TABLE) &&
                 (playerHolder.GetCurrentPlayer().getState() != Player.PlayerState.FRAME_OVER);
