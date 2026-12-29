@@ -65,7 +65,7 @@ public class PlayerHolder {
         String text = "| " + leftPlayer.GetFrameWon();
         canvas.drawText(text, Table.WIDTH * GetScale() / 2 - 100, Table.LENGTH * GetScale() + 60, textPaint);
         text = rightPlayer.GetFrameWon() + " |";
-        canvas.drawText(text, Table.WIDTH * GetScale() / 2 + 40, Table.LENGTH * GetScale() + 60, textPaint);
+        canvas.drawText(text, Table.WIDTH * GetScale() / 2 + 50, Table.LENGTH * GetScale() + 60, textPaint);
     }
 
     public int GetAhead() {
@@ -85,8 +85,12 @@ public class PlayerHolder {
     }
 
     public void CloseTheFrame() {
-        leftPlayer.onFrameOver(leftPlayer.GetPoints() > rightPlayer.GetPoints());
-        rightPlayer.onFrameOver(rightPlayer.GetPoints() > leftPlayer.GetPoints());
+        // Since we will reset frame score to 0 in Player.onFrameOver()
+        // We need to compare the frame score to decide winner before calling onFrameOver()
+        int left = leftPlayer.GetPoints();
+        int right = rightPlayer.GetPoints();
+        leftPlayer.onFrameOver(left > right);
+        rightPlayer.onFrameOver(right > left);
     }
 
     public void SetCurrentPlayer(boolean isLeft) {

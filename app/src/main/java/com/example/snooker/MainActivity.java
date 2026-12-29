@@ -127,7 +127,7 @@ public class MainActivity extends AppCompatActivity {
 
         // TODO: Better UI
         new AlertDialog.Builder(this)
-                .setTitle("Foul and miss")
+                .setTitle(isFoulAndMiss ? "Foul and miss" : "Foul")
                 .setCancelable(false)
                 .setItems(options.toArray(new CharSequence[0]),
                         (dialog, which) -> actions.get(which).run())

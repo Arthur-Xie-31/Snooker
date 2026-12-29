@@ -209,7 +209,9 @@ public class Player {
     public void onFrameOver(boolean isWinner) {
         updateHighestBreak();
         score = 0;
-        if (isWinner) frame++;
+        if (isWinner) {
+            frame++;
+        }
         currentState = PlayerState.FRAME_OVER;
     }
 
@@ -349,7 +351,8 @@ public class Player {
         textPaint.setTextSize(50);
         textPaint.setStyle(Paint.Style.FILL);
         String text = "" + score;
-        float x = isHomePlayer ? (Table.WIDTH * GetScale() / 2 - 200) : (Table.WIDTH * GetScale() / 2 + 120);
+        float offset = score >= 100 ? 50 : score >= 10 ? 25 : 0;
+        float x = isHomePlayer ? (Table.WIDTH * GetScale() / 2 - 150 - offset) : (Table.WIDTH * GetScale() / 2 + 120);
         canvas.drawText(text, x, Table.LENGTH * GetScale() + 60, textPaint);
         x = isHomePlayer ? 40 : (Table.WIDTH * GetScale() - 300);
         canvas.drawText(name, x, Table.LENGTH * GetScale() + 60, textPaint);
