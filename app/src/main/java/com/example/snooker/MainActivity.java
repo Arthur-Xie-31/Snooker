@@ -75,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
                 gameController.ConcedeFrame();
             } else if (gameController.isCurrentFrameOver()) {
                 gameController.StartNewFrame();
-            } else {
+            } else if (gameController.isMatchOver()) {
                 returnToHome();
             }
         });

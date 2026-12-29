@@ -134,6 +134,9 @@ public class Table extends Drawable {
     public static boolean CheckFreeBallForTheWholeDArea(Set<RedBall> targetBalls,
                                                  Set<RedBall> obstacleBalls,
                                                  Set<Ball> allBalls) {
+        if (obstacleBalls.isEmpty())
+            return false;
+
         final float step = Ball.RADIUS / 2f;
         final float xStart = D_AREA_CENTER.x - D_AREA_RADIUS;
         final float xEnd = D_AREA_CENTER.x + D_AREA_RADIUS;
@@ -154,6 +157,9 @@ public class Table extends Drawable {
 
     public static boolean CheckFreeBall(Vec2 cueBallPosition,
                                  Set<RedBall> targetBalls, Set<RedBall> obstacleBalls) {
+        if (obstacleBalls.isEmpty())
+            return false;
+
         boolean isFreeBall = true;
         for (RedBall targetBall : targetBalls) {
             if (targetBall.IsCompletelyVisible(cueBallPosition, obstacleBalls)) {
